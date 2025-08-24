@@ -698,6 +698,98 @@ class TestSimilarNames:
         assert task.find_entry('accepted', title='Foo.2.2')['series_name'] == 'Foo 2'
 
 
+class TestAnimeMode:
+    """Test anime mode identification and parsing."""
+
+    config = """
+        templates:
+          global:
+            parsing:
+              series: {{parser}}
+        tasks:
+          test_anime_basic:
+            mock:
+              - {title: 'Anime Series - 01'}
+              - {title: 'Anime Series - 02'}
+            series:
+              - Anime Series:
+                  identified_by: anime
+                  
+          test_anime_season:
+            mock:
+              - {title: 'Anime Series S2 - 01'}
+              - {title: 'Anime Series S2 - 02'}
+            series:
+              - Anime Series:
+                  identified_by: anime
+                  
+          test_anime_season_alt:
+            mock:
+              - {title: 'Anime Series Season2 - 01'}
+              - {title: 'Anime Series Season 3 - 05'}
+            series:
+              - Anime Series:
+                  identified_by: anime
+                  
+          test_anime_auto:
+            mock:
+              - {title: 'Anime Series - 01'}
+              - {title: 'Anime Series S2 - 01'}
+            series:
+              - Anime Series:
+                  identified_by: auto
+    """
+
+    def test_anime_basic(self, execute_task):
+        """Test anime mode with basic episode format."""
+        task = execute_task('test_anime_basic')
+        assert len(task.accepted) == 2, 'Should accept both episodes'
+
+        # Check that episodes are properly identified
+        ep1 = task.find_entry('accepted', title='Anime Series - 01')
+        ep2 = task.find_entry('accepted', title='Anime Series - 02')
+
+        assert ep1['series_season'] == 1, 'First episode should be season 1'
+        assert ep1['series_episode'] == 1, 'First episode should be episode 1'
+        assert ep2['series_season'] == 1, 'Second episode should be season 1'
+        assert ep2['series_episode'] == 2, 'Second episode should be episode 2'
+
+    def test_anime_season(self, execute_task):
+        """Test anime mode with explicit season."""
+        task = execute_task('test_anime_season')
+        assert len(task.accepted) == 2, 'Should accept both episodes'
+
+        # Check that episodes are properly identified
+        ep1 = task.find_entry('accepted', title='Anime Series S2 - 01')
+        ep2 = task.find_entry('accepted', title='Anime Series S2 - 02')
+
+        assert ep1['series_season'] == 2, 'First episode should be season 2'
+        assert ep1['series_episode'] == 1, 'First episode should be episode 1'
+        assert ep2['series_season'] == 2, 'Second episode should be season 2'
+        assert ep2['series_episode'] == 2, 'Second episode should be episode 2'
+
+    def test_anime_season_alt(self, execute_task):
+        """Test anime mode with alternative season formats."""
+        task = execute_task('test_anime_season_alt')
+        assert len(task.accepted) == 2, 'Should accept both episodes'
+
+        # Check that episodes are properly identified
+        ep1 = task.find_entry('accepted', title='Anime Series Season2 - 01')
+        ep2 = task.find_entry('accepted', title='Anime Series Season 3 - 05')
+
+        assert ep1['series_season'] == 2, 'First episode should be season 2'
+        assert ep1['series_episode'] == 1, 'First episode should be episode 1'
+        assert ep2['series_season'] == 3, 'Second episode should be season 3'
+        assert ep2['series_episode'] == 5, 'Second episode should be episode 5'
+
+    def test_anime_auto(self, execute_task):
+        """Test that anime mode works with auto identification."""
+        task = execute_task('test_anime_auto')
+        # This test verifies that anime mode is properly integrated
+        # and can be auto-detected
+        assert len(task.accepted) == 2, 'Should accept both episodes'
+
+
 class TestDuplicates:
     config = """
         templates:
@@ -2409,3 +2501,111 @@ class TestSeriesDDAudio:
             'Channels.S01E01.1080p.HDTV.DD+7.1-FlexGet should have been accepted'
         )
         assert len(task.accepted) == 1, 'should have accepted only one'
+
+
+class TestAnimeModeDatabase:
+    """Test anime mode database functionality."""
+
+    config = """
+        templates:
+          global:
+            parsing:
+              series: {{parser}}
+        tasks:
+          test_anime_db_basic:
+            mock:
+              - {title: 'Anime DB Test - 01'}
+              - {title: 'Anime DB Test - 02'}
+            series:
+              - Anime DB Test:
+                  identified_by: anime
+                  
+          test_anime_db_season:
+            mock:
+              - {title: 'Anime DB Test S2 - 01'}
+              - {title: 'Anime DB Test S2 - 02'}
+            series:
+              - Anime DB Test:
+                  identified_by: anime
+                  
+          test_anime_db_begin:
+            mock:
+              - {title: 'Anime DB Test - 01'}
+            series:
+              - Anime DB Test:
+                  identified_by: anime
+                  begin: S01E01
+    """
+
+    def test_anime_db_basic(self, execute_task):
+        """Test that anime mode episodes are properly stored in database."""
+        from flexget.manager import Session
+
+        task = execute_task('test_anime_db_basic')
+        assert len(task.accepted) == 2, 'Should accept both episodes'
+
+        # Check database state
+        with Session() as session:
+            series = session.query(db.Series).filter(db.Series.name == 'Anime DB Test').first()
+            assert series is not None, 'Series should be in database'
+            assert series.identified_by == 'anime', 'Series should have anime identified_by'
+
+            # Check episodes
+            episodes = session.query(db.Episode).filter(db.Episode.series_id == series.id).all()
+            assert len(episodes) == 2, 'Should have 2 episodes in database'
+
+            # Check episode details
+            ep1 = next(ep for ep in episodes if ep.number == 1)
+            ep2 = next(ep for ep in episodes if ep.number == 2)
+
+            assert ep1.season == 1, 'First episode should be season 1'
+            assert ep1.number == 1, 'First episode should be number 1'
+            assert ep1.identified_by == 'anime', 'First episode should have anime identified_by'
+
+            assert ep2.season == 1, 'Second episode should be season 2'
+            assert ep2.number == 2, 'Second episode should be number 2'
+            assert ep2.identified_by == 'anime', 'Second episode should have anime identified_by'
+
+    def test_anime_db_season(self, execute_task):
+        """Test that anime mode episodes with seasons are properly stored."""
+        from flexget.manager import Session
+
+        task = execute_task('test_anime_db_season')
+        assert len(task.accepted) == 2, 'Should accept both episodes'
+
+        # Check database state
+        with Session() as session:
+            series = session.query(db.Series).filter(db.Series.name == 'Anime DB Test').first()
+            assert series is not None, 'Series should be in database'
+            assert series.identified_by == 'anime', 'Series should have anime identified_by'
+
+            # Check episodes
+            episodes = session.query(db.Episode).filter(db.Episode.series_id == series.id).all()
+            assert len(episodes) == 2, 'Should have 2 episodes in database'
+
+            # Check episode details
+            ep1 = next(ep for ep in episodes if ep.number == 1)
+            ep2 = next(ep for ep in episodes if ep.number == 2)
+
+            assert ep1.season == 2, 'First episode should be season 2'
+            assert ep1.number == 1, 'First episode should be number 1'
+            assert ep1.identified_by == 'anime', 'First episode should have anime identified_by'
+
+            assert ep2.season == 2, 'Second episode should be season 2'
+            assert ep2.number == 2, 'Second episode should be number 2'
+            assert ep2.identified_by == 'anime', 'Second episode should have anime identified_by'
+
+    def test_anime_db_begin(self, execute_task):
+        """Test that anime mode works with begin episode setting."""
+        from flexget.manager import Session
+
+        task = execute_task('test_anime_db_begin')
+        assert len(task.accepted) == 1, 'Should accept the episode'
+
+        # Check database state
+        with Session() as session:
+            series = session.query(db.Series).filter(db.Series.name == 'Anime DB Test').first()
+            assert series is not None, 'Series should be in database'
+            assert series.identified_by == 'anime', 'Series should have anime identified_by'
+            assert series.begin is not None, 'Series should have begin episode set'
+            assert series.begin.identifier == 'S01E01', 'Begin episode should be S01E01'

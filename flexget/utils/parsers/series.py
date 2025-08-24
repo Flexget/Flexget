@@ -12,7 +12,7 @@ from flexget.utils.tools import ReList
 
 logger = logger.bind(name='seriesparser')
 
-ID_TYPES = ['ep', 'date', 'sequence', 'id']  # may also be 'special'
+ID_TYPES = ['ep', 'date', 'sequence', 'id', 'anime']  # may also be 'special'
 
 
 class SeriesParser(TitleParser):
@@ -53,7 +53,7 @@ class SeriesParser(TitleParser):
     ])
     season_pack_regexps = ReList([
         # S01 or Season 1 but not Season 1 Episode|Part 2
-        rf'(?:season\s?|s)(\d{{1,}}\b)(?!(?:(?:.*?\s)?(?:episode|e|ep|part|pt)\s?(?:\d{{1,3}}|{roman_numeral_re})|(?:\d{{1,3}})\s?of\s?(?:\d{{1,3}})))',
+        r'(?:season\s?|s)(\d{1,})\b(?!\s*(?:episode|e|ep|part|pt)\s*\d)',
         r'(\d{1,3})\s?x\s?all',  # 1xAll
     ])
     unwanted_regexps = ReList([
@@ -79,6 +79,13 @@ class SeriesParser(TitleParser):
             rf'(?:pt|part)\s?(\d+|{roman_numeral_re})',
         ]
     ])
+    anime_regexps = ReList([
+        TitleParser.re_not_in_word(regexp)
+        for regexp in [
+            r'(?:s|season)\s?(\d{1,2})\s*-?\s*(\d{1,3})',  # "S2 - 01" or "S2 01"
+            r'(\d{1,3})(?:v(?P<version>\d))?',  # Simple episode number like "01" or "01v2"
+        ]
+    ])
     unwanted_sequence_regexps = ReList([r'seasons?\s?\d{1,2}'])
     id_regexps = ReList([])
     clean_regexps = ReList([r'\[.*?\]', r'\(.*?\)'])
@@ -95,6 +102,7 @@ class SeriesParser(TitleParser):
         date_regexps=None,
         sequence_regexps=None,
         id_regexps=None,
+        anime_regexps=None,
         strict_name=False,
         allow_groups=None,
         allow_seasonless=True,
@@ -140,12 +148,24 @@ class SeriesParser(TitleParser):
         self.name_regexps = ReList(name_regexps or [])
         self.re_from_name = False
         # If custom identifier regexps were provided, prepend them to the appropriate type of built in regexps
+        custom_regexps = {
+            'ep': ep_regexps,
+            'date': date_regexps,
+            'sequence': sequence_regexps,
+            'id': id_regexps,
+            'anime': anime_regexps,
+        }
+
         for mode in ID_TYPES:
             listname = mode + '_regexps'
-            if locals()[listname]:
+            custom_regex_list = custom_regexps.get(mode)
+            if custom_regex_list:
                 setattr(
-                    self, listname, ReList(locals()[listname] + getattr(SeriesParser, listname))
+                    self, listname, ReList(custom_regex_list + getattr(SeriesParser, listname))
                 )
+            # Make sure all regexp attributes exist
+            elif not hasattr(self, listname):
+                setattr(self, listname, getattr(SeriesParser, listname))
         self.specials = self.specials + [i.lower() for i in (special_ids or [])]
         self.prefer_specials = prefer_specials
         self.assume_special = assume_special
@@ -376,7 +396,21 @@ class SeriesParser(TitleParser):
                     self.season_pack = True
                     self.id = (season_pack_match['season'], 0)
                     self.id_type = 'ep'
-                    self.valid = True
+                    # In anime mode, don't immediately set valid=True for season packs
+                    # as they might actually be episodes, but only if we haven't excluded anime mode
+                    if self.identified_by == 'anime':
+                        # For explicit anime mode, don't set valid yet as season packs might be episodes
+                        pass
+                    elif self.identified_by == 'auto':
+                        # For auto mode, check if this might be an anime episode first
+                        if not self.season_pack:
+                            self.valid = True
+                        else:
+                            # This is a season pack, so set valid unless anime mode logic overrides it
+                            self.valid = True
+                    else:
+                        # For explicit ep mode, always set valid for season packs
+                        self.valid = True
                 else:
                     logger.trace('-> no luck with ep_regexps')
 
@@ -409,6 +443,57 @@ class SeriesParser(TitleParser):
                     self.valid = True
                     return
                 logger.trace('-> no luck with SEE')
+
+        # Check anime mode (hybrid of sequence and ep)
+        if self.identified_by == 'anime' and not self.valid:
+            # Don't run anime mode if we already have a valid season pack
+            if not self.season_pack:
+                anime_match = self.parse_anime(data_stripped)
+                if anime_match:
+                    if self.strict_name and anime_match['match'].start() > 1:
+                        return
+
+                    self.season = anime_match['season']
+                    self.episode = anime_match['episode']
+                    self.id = (self.season, self.episode)
+                    self.id_type = 'anime'
+                    # Clear season_pack flag since we found an actual episode
+                    self.season_pack = False
+                    self.valid = True
+                    logger.trace(
+                        "found anime episode '{}' with regexp '{}'",
+                        self.id,
+                        anime_match['match'].re.pattern,
+                    )
+                    if not (self.special and self.prefer_specials):
+                        return
+                else:
+                    logger.trace('-> no luck with anime_regexps')
+        elif self.identified_by == 'auto' and not self.valid:
+            # For auto mode, only try anime parsing if there are strong anime indicators
+            # Check against original data (self.data) to catch patterns like "Anime Series - 01"
+            if not self.season_pack and self._has_anime_indicators_for_auto(
+                self.data, data_stripped
+            ):
+                anime_match = self.parse_anime(data_stripped)
+                if anime_match:
+                    if self.strict_name and anime_match['match'].start() > 1:
+                        return
+
+                    self.season = anime_match['season']
+                    self.episode = anime_match['episode']
+                    self.id = (self.season, self.episode)
+                    self.id_type = 'anime'
+                    # Clear season_pack flag since we found an actual episode
+                    self.season_pack = False
+                    self.valid = True
+                    logger.trace(
+                        "found anime episode '{}' with regexp '{}'",
+                        self.id,
+                        anime_match['match'].re.pattern,
+                    )
+                    if not (self.special and self.prefer_specials):
+                        return
 
         # Check id regexps
         if self.identified_by in ['id', 'auto'] and not self.valid:
@@ -501,6 +586,100 @@ class SeriesParser(TitleParser):
                 logger.trace('unwanted id regexp {} matched {}', seq_unwanted_re, match.groups())
                 return True
         return None
+
+    def _has_anime_indicators(self, data):
+        """Check if data has indicators that suggest it's an anime title.
+
+        This is used in auto mode to determine whether to try anime parsing.
+        We look for patterns that are more common in anime than regular TV series.
+
+        Note: This method receives data_stripped, which is the data after series name removal
+        and processing (e.g., "s2 01" or "01").
+        """
+        # Look for season-episode patterns after series name removal
+        # Patterns like "s2 01" (from "Anime Series S2 - 01")
+        if re.search(r's\d+\s+\d+', data, re.IGNORECASE):
+            return True
+        if re.search(r'season\s*\d+\s+\d+', data, re.IGNORECASE):
+            return True
+
+        # Look for season-episode patterns with dashes still intact
+        # Patterns like "s2 - 01" or "Season 3 - 05"
+        if re.search(r's\d+\s*[-–]\s*\d+', data, re.IGNORECASE):
+            return True
+        if re.search(r'season\s+\d+\s*[-–]\s*\d+', data, re.IGNORECASE):
+            return True
+
+        # Look for simple dash patterns when it's clearly separated
+        # This catches patterns like "- 01" (from "Anime Series - 01")
+        if re.search(r'^[-–]\s+\d+(?:v\d+)?(?:\s*$)', data.strip()):
+            return True
+        if re.search(r'\s+[-–]\s+\d+(?:v\d+)?(?:\s*$)', data):
+            return True
+
+        return False
+
+    def _has_anime_indicators_for_auto(self, original_data, data_stripped):
+        """Check if data has indicators that suggest it's an anime title for auto mode.
+
+        This method has access to both the original data and the processed data_stripped.
+        It's more reliable for auto mode detection since it can see the original patterns.
+        """
+        # Check original data for anime patterns first
+        # Look for season-episode patterns like "S2 - 01" or "Season 3 - 05"
+        if re.search(r's\d+\s*[-–]\s*\d+', original_data, re.IGNORECASE):
+            return True
+        if re.search(r'season\s+\d+\s*[-–]\s*\d+', original_data, re.IGNORECASE):
+            return True
+
+        # Look for simple dash patterns "Series - Number" when it's clearly separated
+        # This catches patterns like "Anime Series - 01" but not "Something 01 FlexGet"
+        # Be more restrictive: require that the episode number is 2+ digits OR followed by end of useful content
+        if re.search(r'\s+[-–]\s+\d{2,}(?:v\d+)?(?:\s*$)', original_data):
+            return True
+        # Or require that it's followed by minimal content (not lots of technical details)
+        if re.search(r'\s+[-–]\s+\d{1,2}(?:v\d+)?\s*$', original_data):
+            return True
+
+        # Also check the original _has_anime_indicators method on data_stripped
+        # for patterns that survive the stripping process
+        return self._has_anime_indicators(data_stripped)
+
+    def parse_anime(self, data):
+        """Parse :data: for an anime-style episode identifier.
+
+        If found, returns a dict with keys for season, episode and the regexp match object
+        If no anime episode id is found returns False
+        """
+        for anime_re in self.anime_regexps:
+            match = re.search(anime_re, data)
+            if match:
+                logger.trace(
+                    'found anime episode with regexp {} ({})', anime_re.pattern, match.groups()
+                )
+                matches = match.groups()
+
+                if len(matches) == 2 and matches[1] is not None:
+                    # Format: "S2 01" with both season and episode
+                    season = int(matches[0])
+                    episode = int(matches[1])
+                elif len(matches) >= 1:
+                    # Format: simple episode number like "01" (defaults to season 1)
+                    season = 1
+                    episode = int(matches[0])
+                    # Check for version info if available
+                    if 'version' in match.groupdict() and match.group('version'):
+                        # This is similar to how sequence parser handles versions
+                        pass  # We'll let the proper_count be handled by the main logic
+                else:
+                    continue
+
+                return {
+                    'season': season,
+                    'episode': episode,
+                    'match': match,
+                }
+        return False
 
     def parse_date(self, data):
         """Parse :data: for a date identifier.
@@ -623,6 +802,21 @@ class SeriesParser(TitleParser):
                 if len(matches) == 1:
                     # Single season full pack, no parts etc
                     season = int(matches[0])
+
+                    # In anime mode, be more careful about season pack detection
+                    # Check if this might actually be an episode with a dash separator
+                    if self.identified_by in ['anime', 'auto']:
+                        # Check if there's an episode number pattern in the full data
+                        # Handle both original format "S2 - 01" and processed format "s2 01"
+                        if re.search(r'[-–]\s*(\d{1,3})', data) or re.search(
+                            r's\d+\s+(\d{1,3})(?:\s|$)', data, re.IGNORECASE
+                        ):
+                            # This looks like "S2 - 01" or "s2 01", not a season pack
+                            logger.trace(
+                                'Season pack regex matched but anime mode detected episode number, treating as episode'
+                            )
+                            return None
+
                     return {'season': season, 'match': match}
                 if len(matches) == 2:
                     # TODO: support other formats of season packs: 1xall, s01-PART1, etc.

@@ -778,3 +778,79 @@ class TestSeriesParser:
         assert not s.season_pack
         assert s.season == 1
         assert s.episode == 1
+
+    def test_anime_mode_basic(self, parse):
+        """SeriesParser: anime mode basic parsing."""
+        # Test simple episode format (defaults to season 1)
+        s = parse(name='Anime Series', data='Anime Series - 01', identified_by='anime')
+        assert s.valid, 'anime mode should parse simple episode format'
+        assert s.id_type == 'anime'
+        assert s.season == 1, 'should default to season 1 for simple format'
+        assert s.episode == 1
+        assert s.identifier == 'S01E01', 'should store as S01E01 string'
+
+    def test_anime_mode_season_episode(self, parse):
+        """SeriesParser: anime mode with explicit season."""
+        # Test season + episode format
+        s = parse(name='Anime Series', data='Anime Series S2 - 01', identified_by='anime')
+        assert s.valid, 'anime mode should parse season + episode format'
+        assert s.id_type == 'anime'
+        assert s.season == 2
+        assert s.episode == 1
+        assert s.identifier == 'S02E01'
+
+        # Test alternative season format
+        s = parse(name='Anime Series', data='Anime Series Season2 - 01', identified_by='anime')
+        assert s.valid, 'anime mode should parse Season2 format'
+        assert s.id_type == 'anime'
+        assert s.season == 2
+        assert s.episode == 1
+
+        # Test season with space
+        s = parse(name='Anime Series', data='Anime Series Season 3 - 05', identified_by='anime')
+        assert s.valid, 'anime mode should parse Season 3 format'
+        assert s.id_type == 'anime'
+        assert s.season == 3
+        assert s.episode == 5
+
+    def test_anime_mode_auto_detection(self, parse):
+        """SeriesParser: anime mode auto-detection."""
+        # Test that anime mode works with auto
+        s = parse(name='Anime Series', data='Anime Series - 01', identified_by='auto')
+        # This should work if anime mode is properly integrated
+        # The exact behavior depends on the parser implementation
+        assert s.valid, 'auto mode should handle anime-style titles'
+
+    def test_anime_mode_properties(self, parse):
+        """SeriesParser: anime mode properties work correctly."""
+        s = parse(name='Anime Series', data='Anime Series S2 - 01', identified_by='anime')
+        assert s.valid
+
+        # Test that season and episode properties work
+        assert s.season == 2
+        assert s.episode == 1
+
+        # Test that identifiers work correctly
+        assert 'S02E01' in s.identifiers
+        assert s.identifier == 'S02E01'
+
+        # Test pack identifier
+        assert s.pack_identifier == 'S02E01'
+
+    def test_anime_mode_various_formats(self, parse):
+        """SeriesParser: anime mode handles various title formats."""
+        test_cases = [
+            ('Anime Series - 01', 1, 1),  # Simple format
+            ('Anime Series - 12', 1, 12),  # Simple format, episode 12
+            ('Anime Series S2 - 01', 2, 1),  # S2 format
+            ('Anime Series S3 - 05', 3, 5),  # S3 format
+            ('Anime Series Season2 - 01', 2, 1),  # Season2 format
+            ('Anime Series Season 4 - 10', 4, 10),  # Season 4 format
+        ]
+
+        for title, expected_season, expected_episode in test_cases:
+            s = parse(name='Anime Series', data=title, identified_by='anime')
+            assert s.valid, f'Failed to parse: {title}'
+            assert s.id_type == 'anime', f'Wrong id_type for: {title}'
+            assert s.season == expected_season, f'Wrong season for: {title}'
+            assert s.episode == expected_episode, f'Wrong episode for: {title}'

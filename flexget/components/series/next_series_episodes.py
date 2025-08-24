@@ -138,7 +138,7 @@ class NextSeriesEpisodes:
         paren_match = re.match(r'(.+?)( \(.+\))?$', series.name)
         if paren_match.group(2):
             alts.append(paren_match.group(1))
-        if series.identified_by == 'ep':
+        if series.identified_by in ['ep', 'anime']:
             search_strings = [f'{series.name} {id}' for id in self.ep_identifiers(season, episode)]
             series_id = f'S{season:02d}E{episode:02d}'
             for alt in alts:
@@ -224,7 +224,7 @@ class NextSeriesEpisodes:
                     impossible.setdefault(reason, []).append(series.name)
                     continue
 
-                low_season = 0 if series.identified_by == 'ep' else -1
+                low_season = 0 if series.identified_by in ['ep', 'anime'] else -1
                 # Don't look for seasons older than begin ep
                 if series.begin and series.begin.season and series.begin.season > 1:
                     # begin-1 or the range() loop will never get to the begin season
@@ -393,7 +393,7 @@ class NextSeriesEpisodes:
                     return
                 if (
                     not self.config.get('only_same_season')
-                    and identified_by == 'ep'
+                    and identified_by in ['ep', 'anime']
                     and (
                         entry['series_season'] == latest.season
                         and entry['series_episode'] == latest.number + 1
