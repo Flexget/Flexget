@@ -219,7 +219,7 @@ lint.ignore = [
   "undocumented-public-init",
   "undocumented-public-method",
   "undocumented-public-module",
-  "undocumented-public-package"
+  "undocumented-public-package",
 ]
 lint.explicit-preview-rules = true
 lint.per-file-ignores."docs/scripts/*" = [ "T20" ]
@@ -291,7 +291,7 @@ filterwarnings = [
   """\
   ignore:In ftputil 6.0.0, the default file path encoding will change from Latin-1 to \
   UTF-8.:DeprecationWarning:flexget.components.ftp.ftp_list\
-  """
+  """,
 ]
 markers = [
   "filecopy(src, dst): mark test to copy a file from `src` to `dst` before running",
