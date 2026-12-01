@@ -27,6 +27,7 @@ class OutputQBitTorrent:
           port: <PORT> (default: 8080)
           use_ssl: <SSL> (default: False)
           verify_cert: <VERIFY> (default: True)
+          action: <ACTION> (default: add)
           path: <OUTPUT_DIR> (default: (none))
           incomplete_path: <INCOMPLETE_OUTPUT_DIR> (default: (none))
           label: <LABEL> (default: (none))
@@ -37,6 +38,32 @@ class OutputQBitTorrent:
           ratio_limit: <RATIO_LIMIT> (default: -2)
           seeding_time_limit: <SEEDING_TIME_LIMIT> (default: -1)
           inactive_seeding_time_limit: <INACTIVE_SEEDING_TIME_LIMIT>
+
+    The `action` option selects what to do with each accepted entry. It is `add` by default,
+    which adds the entry to qBittorrent. Any other value controls a torrent that is already
+    loaded in qBittorrent instead, matched by the entry's `torrent_info_hash` field (provided
+    for example by the `from_qbittorrent` input plugin or by magnet urls):
+
+    * `pause`: pause the torrent
+    * `resume`: resume the torrent
+    * `recheck`: force a hash recheck
+    * `reannounce`: force a tracker reannounce
+    * `remove`: remove the torrent, keep the downloaded data
+    * `purge`: remove the torrent and delete the downloaded data
+
+    Example::
+
+        tasks:
+          pause_seeded:
+            from_qbittorrent:
+              host: localhost
+              port: 8080
+              username: admin
+              password: secret
+            if:
+              - "qbittorrent_ratio > 2": accept
+            qbittorrent:
+              action: pause
     """
 
     schema = {
@@ -52,6 +79,18 @@ class OutputQBitTorrent:
                     'port': {'type': 'integer'},
                     'use_ssl': {'type': 'boolean'},
                     'verify_cert': {'type': 'boolean'},
+                    'action': {
+                        'type': 'string',
+                        'enum': [
+                            'add',
+                            'pause',
+                            'resume',
+                            'recheck',
+                            'reannounce',
+                            'remove',
+                            'purge',
+                        ],
+                    },
                     'path': {'type': 'string'},
                     'incomplete_path': {'type': 'string'},
                     'label': {'type': 'string'},
@@ -70,6 +109,15 @@ class OutputQBitTorrent:
         ]
     }
 
+    ACTION_MESSAGES = {
+        'pause': 'Paused {} in qBittorrent.',
+        'resume': 'Resumed {} in qBittorrent.',
+        'recheck': 'Started recheck of {} in qBittorrent.',
+        'reannounce': 'Reannounced {} in qBittorrent.',
+        'remove': 'Removed {} from qBittorrent.',
+        'purge': 'Removed {} and its data from qBittorrent.',
+    }
+
     def __init__(self):
         super().__init__()
         self.session = Session()
@@ -77,6 +125,7 @@ class OutputQBitTorrent:
         self.api_url_upload = None
         self.api_url_download = None
         self.api_url_info = None
+        self.api_url_torrents = None
         self.url = None
         self.connected = False
 
@@ -100,6 +149,7 @@ class OutputQBitTorrent:
                 self.api_url_upload = '/api/v2/torrents/add'
                 self.api_url_download = '/api/v2/torrents/add'
                 self.api_url_info = '/api/v2/torrents/info'
+                self.api_url_torrents = '/api/v2/torrents'
                 return response
 
             url = self.url + '/version/api'
@@ -109,6 +159,8 @@ class OutputQBitTorrent:
                 self.api_url_upload = '/command/upload'
                 self.api_url_download = '/command/download'
                 self.api_url_info = '/query/torrents'
+                # Torrent control actions are only available in the Web API v2
+                self.api_url_torrents = None
                 return response
 
             msg = msg_on_fail or f'Failure. URL: {url}'
@@ -148,45 +200,103 @@ class OutputQBitTorrent:
         logger.debug('Successfully connected to qBittorrent')
         self.connected = True
 
-    def check_torrent_exists(self, hash_torrent, verify_cert):
+    def get_torrents(self, hashes, verify_cert):
+        """Return the qBittorrent info of the torrents matching `hashes`.
+
+        Returns an empty list when none of the hashes are loaded, and `None` when the
+        request could not be completed.
+        """
         if not self.connected:
             raise plugin.PluginError('Not connected.')
 
+        url = f'{self.url}{self.api_url_info}'
+        params = {'hashes': '|'.join(hashes)}
+
+        try:
+            response = self.session.request('get', url, params=params, verify=verify_cert)
+        except RequestException as e:
+            logger.error('Error getting torrent info from qBittorrent: {}', e)
+            return None
+
+        if response.status_code != 200:
+            logger.error(
+                'Error getting torrent info, hash search returned {}', response.status_code
+            )
+            return None
+
+        try:
+            torrents = response.json()
+        except ValueError:
+            logger.error('Error getting torrent info, response is not valid JSON')
+            return None
+
+        if not isinstance(torrents, list):
+            logger.error('Error getting torrent info, unexpected response: {}', torrents)
+            return None
+
+        return torrents
+
+    def check_torrent_exists(self, hash_torrent, verify_cert):
         if not isinstance(hash_torrent, str):
             logger.error('Error getting torrent info, invalid hash {}', hash_torrent)
             return False
 
         hash_torrent = hash_torrent.lower()
 
-        logger.debug('Checking if torrent with hash {!r} already in session.', hash)
+        logger.debug('Checking if torrent with hash {!r} already in session.', hash_torrent)
 
-        url = f'{self.url}{self.api_url_info}'
-        params = {'hashes': hash_torrent}
-
-        try:
-            response = self.session.request(
-                'get',
-                url,
-                params=params,
-                verify=verify_cert,
-            )
-        except RequestException:
-            logger.error('Error getting torrent info, request to hash {} failed', hash_torrent)
-            return False
-
-        if response.status_code != 200:
-            logger.error(
-                'Error getting torrent info, hash {} search returned',
-                hash_torrent,
-                response.status_code,
-            )
-            return False
-
-        check_file = response.json()
-
-        if isinstance(check_file, list) and check_file:
+        if self.get_torrents([hash_torrent], verify_cert):
             logger.warning('File with hash {} already in qbittorrent', hash_torrent)
             return True
+
+        return False
+
+    def torrent_action(self, action, hash_torrent, verify_cert):
+        """Send a control command for a torrent to qBittorrent.
+
+        :param action: one of `pause`, `resume`, `recheck`, `reannounce`, `remove`, `purge`
+        :param hash_torrent: the info hash of the torrent to act on
+        :param verify_cert: whether to verify the SSL certificate
+        :returns: `True` when qBittorrent accepted the command
+        """
+        if not self.connected:
+            raise plugin.PluginError('Not connected.')
+        if not self.api_url_torrents:
+            raise plugin.PluginError(
+                'Torrent control actions require qBittorrent 4.1 or newer (Web API v2).'
+            )
+
+        data = {'hashes': hash_torrent}
+        if action in ('remove', 'purge'):
+            data['deleteFiles'] = 'true' if action == 'purge' else 'false'
+            endpoints = ['delete']
+        elif action == 'pause':
+            # qBittorrent 5.0 renamed the pause/resume endpoints to stop/start
+            endpoints = ['stop', 'pause']
+        elif action == 'resume':
+            endpoints = ['start', 'resume']
+        else:
+            endpoints = [action]
+
+        for endpoint in endpoints:
+            url = f'{self.url}{self.api_url_torrents}/{endpoint}'
+            try:
+                response = self.session.request('post', url, data=data, verify=verify_cert)
+            except RequestException as e:
+                logger.error('Error when trying to send request to qBittorrent: {}', e)
+                return False
+            if response.status_code == 404 and endpoint != endpoints[-1]:
+                # This qBittorrent version does not know the endpoint, try the alternative
+                logger.debug('qBittorrent does not support `{}`, trying next endpoint', endpoint)
+                continue
+            if response.ok:
+                return True
+            logger.error(
+                'Error when trying to send request to qBittorrent: Failure. URL: {}, data: {}',
+                url,
+                data,
+            )
+            return False
 
         return False
 
@@ -236,6 +346,7 @@ class OutputQBitTorrent:
         config.setdefault('port', 8080)
         config.setdefault('use_ssl', False)
         config.setdefault('verify_cert', True)
+        config.setdefault('action', 'add')
         config.setdefault('label', '')
         config.setdefault('tags', [])
         config.setdefault('maxupspeed', 0)
@@ -353,6 +464,51 @@ class OutputQBitTorrent:
             else:
                 self.add_torrent_url(entry, form_data, config['verify_cert'])
 
+    @staticmethod
+    def get_torrent_hash(entry):
+        """Return the info hash of the torrent an entry refers to, if it is known."""
+        for field in ('torrent_info_hash', 'torrent_info_hash_v2'):
+            hash_torrent = entry.get(field)
+            if hash_torrent:
+                return hash_torrent.lower()
+        return None
+
+    def control_entries(self, task, config):
+        """Perform the configured action on torrents already loaded in qBittorrent."""
+        action = config['action']
+        for entry in task.accepted:
+            hash_torrent = self.get_torrent_hash(entry)
+            if not hash_torrent:
+                logger.warning(
+                    'Cannot {} {}, because its torrent info hash is unknown. Use an input plugin '
+                    'that provides `torrent_info_hash`, e.g. from_qbittorrent.',
+                    action,
+                    entry['title'],
+                )
+                continue
+
+            if task.options.test:
+                logger.info('Would {} {} in qBittorrent.', action, entry['title'])
+                continue
+
+            torrents = self.get_torrents([hash_torrent], config['verify_cert'])
+            if torrents is None:
+                entry.fail(f'Error getting torrent info for {entry["title"]} from qBittorrent')
+                continue
+            if not torrents:
+                logger.warning(
+                    'Cannot {} {}, because it is not loaded in qBittorrent.',
+                    action,
+                    entry['title'],
+                )
+                continue
+
+            if not self.torrent_action(action, hash_torrent, config['verify_cert']):
+                entry.fail(f'Failed to {action} {entry["title"]} in qBittorrent')
+                continue
+
+            logger.info(self.ACTION_MESSAGES[action], entry['title'])
+
     @plugin.priority(120)
     def on_task_download(self, task, config):
         """Call download plugin to generate torrent files to load into qBittorrent."""
@@ -361,15 +517,31 @@ class OutputQBitTorrent:
             return
         if 'download' not in task.config:
             download = plugin.get('download', self)
-            download.get_temp_files(task, handle_magnets=True, fail_html=config['fail_html'])
+            if config['action'] == 'add':
+                download.get_temp_files(task, handle_magnets=True, fail_html=config['fail_html'])
+            else:
+                # Only the torrents without a known info hash need to be downloaded, the
+                # torrent plugin will then calculate their hash from the downloaded file.
+                for entry in task.accepted:
+                    if entry.get('torrent_info_hash'):
+                        continue
+                    download.get_temp_file(
+                        task, entry, handle_magnets=True, fail_html=config['fail_html']
+                    )
 
     @plugin.priority(135)
     def on_task_output(self, task, config):
-        """Add torrents to qBittorrent at exit."""
-        if task.accepted:
-            config = self.prepare_config(config)
-            self.connect(config)
+        """Add torrents to qBittorrent at exit, or control the ones already loaded."""
+        if not task.accepted:
+            return
+        config = self.prepare_config(config)
+        if not config['enabled']:
+            return
+        self.connect(config)
+        if config['action'] == 'add':
             self.add_entries(task, config)
+        else:
+            self.control_entries(task, config)
 
 
 class FromQBitTorrent:
