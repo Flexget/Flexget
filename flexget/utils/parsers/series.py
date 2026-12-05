@@ -309,8 +309,9 @@ class SeriesParser(TitleParser):
 
         data_parts = re.split(r'[\W_]+', data_stripped)
 
+        final_season = bool(re.search(r'\bfinal\s+season\b', data_stripped))
         for part in data_parts[:]:
-            if part in self.propers:
+            if part in self.propers and not (part == 'final' and final_season):
                 self.proper_count += 1
                 data_parts.remove(part)
             elif part == 'fastsub':
