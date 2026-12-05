@@ -1191,7 +1191,8 @@ class SeriesDBManager(FilterSeriesBase):
                     try:
                         db.set_series_begin(db_series, series_config['begin'])
                     except ValueError as e:
-                        raise plugin.PluginError(e)
+                        # Don't abort the whole task because of one misconfigured series
+                        logger.error('Unable to set begin for series `{}`: {}', series_name, e)
 
             if add_series_tasks:
                 session.bulk_save_objects(add_series_tasks.values())
