@@ -89,9 +89,9 @@ class MovieParser(TitleParser):
             if part.lower() in self.cutoffs:
                 cut = True
             # check for propers, 'real' and 'final' are too common in movie parsers, only cut if it comes after year
-            if (
-                part.lower() in self.propers and part.lower() not in ['real', 'final']
-            ) or self.year:
+            if part.lower() in self.propers and (
+                part.lower() not in ['real', 'final'] or self.year
+            ):
                 self.proper_count += 1
                 cut = True
             # update cut position
