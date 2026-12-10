@@ -110,7 +110,7 @@ class TestRTorrentClient:
                 raise AssertionError('Invalid hash returned')
 
         mocked_proxy.d.multicall2.assert_called_with(
-            '', ['main', 'd.base_path=', 'd.name=', 'd.hash=', 'd.custom1=']
+            '', 'main', 'd.base_path=', 'd.name=', 'd.hash=', 'd.custom1='
         )
 
     def test_update(self, mocked_proxy):
