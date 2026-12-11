@@ -609,6 +609,7 @@ class FromQBitTorrent:
                 torrent_peers=torrent['num_leechs'],
                 qbittorrent_ratio=torrent['ratio'],
                 qbittorrent_category=torrent['category'],
+                qbittorrent_tags=torrent['tags'],
                 qbittorrent_state=torrent['state'],
                 qbittorrent_eta=torrent['eta'],
                 qbittorrent_added_on=pendulum.from_timestamp(torrent['added_on']),
