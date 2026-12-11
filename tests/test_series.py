@@ -1445,6 +1445,15 @@ class TestBegin:
                   begin: '2009-05-05'
               - W2Test:
                   begin: '2012-12-31'
+          mismatch_test:
+            mock:
+            - title: WTest.S01E02.HDTV.XViD-FlexGet
+            - title: W2Test.S01E02.HDTV.XViD-FlexGet
+            series:
+              - WTest:
+                  identified_by: ep
+                  begin: 1
+              - W2Test
           test_advancement1:
             mock:
             - title: WTest.S01E01
@@ -1500,6 +1509,13 @@ class TestBegin:
         task = execute_task('after_date_test')
         assert len(task.accepted) == 2, (
             'Entries should have been accepted, they are not before the begin episode'
+        )
+
+    def test_begin_identifier_mismatch(self, execute_task):
+        task = execute_task('mismatch_test')
+        assert not task.aborted, 'Begin identifier mismatch should not abort the task'
+        assert task.find_entry('accepted', title='W2Test.S01E02.HDTV.XViD-FlexGet'), (
+            'Other series should still be processed'
         )
 
 
