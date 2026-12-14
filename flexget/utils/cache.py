@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import mimetypes
 import os
 from typing import TYPE_CHECKING
 
@@ -33,10 +34,11 @@ def cached_resource(
     """
     mime_type = None
     hashed_name = hashlib.md5(url.encode('utf-8')).hexdigest()
-    file_path = base_dir / directory / hashed_name
-    directory = file_path.parent
+    directory = base_dir / directory
+    # The file extension records the mime type, so cache hits can return it too.
+    file_path = next(directory.glob(f'{hashed_name}*'), None) if directory.exists() else None
 
-    if not file_path.exists() or force:
+    if file_path is None or force:
         logger.debug('caching {}', url)
         response = requests.get(url)
         response.raise_for_status()
@@ -55,8 +57,14 @@ def cached_resource(
                 trim_dir(directory)
                 size = dir_size(directory) / (1024 * 1024.0)
 
+        if file_path:
+            file_path.unlink(missing_ok=True)
+        mime = mime_type.split(';')[0].strip() if mime_type else ''
+        file_path = directory / f'{hashed_name}{mimetypes.guess_extension(mime) or ""}'
         with file_path.open('wb') as file:
             file.write(content)
+    else:
+        mime_type = mimetypes.guess_type(file_path)[0]
     return file_path, mime_type
 
 
