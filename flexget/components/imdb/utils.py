@@ -317,7 +317,17 @@ class ImdbParser:
                     self.votes,
                 )
                 return
-            page = imdb_get(url)
+            try:
+                page = imdb_get(url)
+            except OSError as err:
+                logger.debug(
+                    'IMDb HTML scrape failed for {}: {!r}',
+                    self.imdb_id,
+                    err,
+                )
+                raise plugin.PluginError(
+                    f'IMDB HTML scrape failed for {self.imdb_id}: {err}', logger
+                )
             soup = get_soup(page.text)
         else:
             logger.debug('IMDb parsing {} from provided HTML', self.imdb_id)
