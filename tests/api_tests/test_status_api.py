@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from email.utils import parsedate_to_datetime
 
 from flexget.api.app import base_message
 from flexget.components.status.api import ObjectsContainer as OC
@@ -180,6 +181,9 @@ class TestTaskStatusPagination:
         data = json.loads(rsp.get_data(as_text=True))
 
         assert data[0]['name'] == 'test task 0'
+        latest = (base_start_time + timedelta(hours=10)).astimezone().replace(microsecond=0)
+        assert parsedate_to_datetime(data[0]['last_execution_time']) == latest
+        assert parsedate_to_datetime(data[0]['last_execution']['start']) == latest
 
         rsp = api_client.get('/status/?order=asc')
         assert rsp.status_code == 200
