@@ -56,15 +56,45 @@ def set_domain_limiter(limiter) -> None:
     _domain_limiter = limiter
 
 
+def _reset_session() -> None:
+    """Drop the shared session so the next caller creates a fresh one.
+
+    Curl handles inside a session can enter a bad state after transient
+    connection errors, causing all subsequent requests to fail.  Resetting
+    gives us a clean handle.
+    """
+    global _session
+    with _session_lock:
+        _session = None
+
+
 def imdb_get(url: str, *, raise_status: bool = True, **kwargs) -> Response:
-    """GET an IMDB page, solving AWS WAF challenges when needed."""
-    return waf_get(
-        _get_session(),
-        url,
-        domain='imdb.com',
-        cookie_domain='.imdb.com',
-        user_agent=IMDB_USER_AGENT,
-        limiter=_domain_limiter,
-        raise_status=raise_status,
-        **kwargs,
-    )
+    """GET an IMDB page, solving AWS WAF challenges when needed.
+
+    Retries once with a fresh session on curl connection errors, since the
+    shared session's internal handle can enter a bad state intermittently.
+    """
+    try:
+        return waf_get(
+            _get_session(),
+            url,
+            domain='imdb.com',
+            cookie_domain='.imdb.com',
+            user_agent=IMDB_USER_AGENT,
+            limiter=_domain_limiter,
+            raise_status=raise_status,
+            **kwargs,
+        )
+    except OSError:
+        logger.debug('IMDB GET failed with OSError, retrying with fresh session')
+        _reset_session()
+        return waf_get(
+            _get_session(),
+            url,
+            domain='imdb.com',
+            cookie_domain='.imdb.com',
+            user_agent=IMDB_USER_AGENT,
+            limiter=_domain_limiter,
+            raise_status=raise_status,
+            **kwargs,
+        )
