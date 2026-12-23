@@ -1,8 +1,10 @@
+from unittest import mock
+
 import pytest
 
 from flexget.api.app import base_message
 from flexget.components.managed_lists.lists.series_list.api import ObjectsContainer as OC
-from flexget.utils import json
+from flexget.utils import json, requests
 
 
 class TestSeriesListAPI:
@@ -111,3 +113,51 @@ class TestSeriesListAPI:
 
     def test_identifiers(self, call):
         assert 'tvdb_id' in call('get', 'identifiers/', 200, OC.return_identifiers)
+
+    @pytest.mark.online
+    def test_lookup(self, call):
+        results = call('get', 'lookup/?query=breaking b', 200, OC.lookup_results)
+        assert results[0] == {
+            'provider': 'trakt',
+            'title': 'Breaking Bad',
+            'year': 2008,
+            'series_identifiers': {'trakt_show_id': 1388, 'tvdb_id': 81189},
+        }
+
+        # The result can be added to a list as is
+        call('json_post', '', 201, OC.list_object, {'name': 'test'})
+        payload = {
+            'series_name': results[0]['title'],
+            'series_year': results[0]['year'],
+            'series_identifiers': results[0]['series_identifiers'],
+        }
+        call('json_post', '1/series/', 201, OC.series_object, payload)
+
+        # Neither of the providers find anything
+        assert call('get', 'lookup/?query=zzqqxxyy', 200, OC.lookup_results) == []
+
+    @pytest.mark.online
+    def test_lookup_fallback(self, call):
+        with mock.patch(
+            'flexget.components.managed_lists.lists.series_list.lookup.get_session',
+            side_effect=requests.RequestException('trakt is down'),
+        ):
+            results = call('get', 'lookup/?query=castle', 200, OC.lookup_results)
+        assert results[0] == {
+            'provider': 'tvmaze',
+            'title': 'Castle',
+            'year': 2009,
+            'series_identifiers': {'tvmaze_id': 68, 'tvdb_id': 83462},
+        }
+
+    def test_lookup_errors(self, call):
+        call('get', 'lookup/', 400, schema=None)
+        call('get', 'lookup/?query=%20', 400)
+
+        lookup = 'flexget.components.managed_lists.lists.series_list.lookup'
+        error = requests.RequestException('down')
+        with (
+            mock.patch(f'{lookup}.get_session', side_effect=error),
+            mock.patch('flexget.components.tvmaze.api_tvmaze.requests.get', side_effect=error),
+        ):
+            call('get', 'lookup/?query=castle', 500)

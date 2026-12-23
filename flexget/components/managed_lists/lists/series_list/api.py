@@ -4,6 +4,7 @@ from flask import jsonify, make_response, request
 
 from flexget.api import APIResource, api
 from flexget.api.app import (
+    APIError,
     BadRequest,
     Conflict,
     NotFoundError,
@@ -14,6 +15,7 @@ from flexget.api.app import (
 )
 
 from . import db
+from .lookup import search_series
 
 series_list_api = api.namespace('series_list', description='Series List operations')
 
@@ -73,6 +75,21 @@ class ObjectsContainer:
 
     return_identifiers = {'type': 'array', 'items': {'type': 'string'}}
 
+    lookup_results = {
+        'type': 'array',
+        'items': {
+            'type': 'object',
+            'properties': {
+                'provider': {'type': 'string'},
+                'title': {'type': 'string'},
+                'year': {'type': ['integer', 'null']},
+                'series_identifiers': identifiers_object,
+            },
+            'required': ['provider', 'title', 'year', 'series_identifiers'],
+            'additionalProperties': False,
+        },
+    }
+
     batch_remove_object = {
         'type': 'object',
         'properties': {
@@ -104,6 +121,9 @@ return_lists_schema = api.schema_model('series_list.return_lists', ObjectsContai
 return_identifiers_schema = api.schema_model(
     'series_list.return_identifiers', ObjectsContainer.return_identifiers
 )
+lookup_results_schema = api.schema_model(
+    'series_list.lookup_results', ObjectsContainer.lookup_results
+)
 batch_remove_schema = api.schema_model(
     'series_list.batch_remove_object', ObjectsContainer.batch_remove_object
 )
@@ -115,6 +135,9 @@ identifiers_doc = (
 
 series_list_parser = api.parser()
 series_list_parser.add_argument('name', help='Filter results by list name')
+
+lookup_parser = api.parser()
+lookup_parser.add_argument('query', required=True, help='Full or partial name of the series')
 
 series_parser = api.pagination_parser(
     sort_choices=('id', 'added', 'title', 'year'), default='title'
@@ -297,3 +320,21 @@ class SeriesListIdentifiersAPI(APIResource):
     def get(self, session=None):
         """Get the identifiers that can be used when creating or editing series."""
         return jsonify(db.supported_ids())
+
+
+@series_list_api.route('/lookup/')
+class SeriesListLookupAPI(APIResource):
+    @etag(cache_age=3600)
+    @api.response(200, model=lookup_results_schema)
+    @api.response(BadRequest)
+    @api.response(APIError)
+    @api.doc(expect=[lookup_parser])
+    def get(self, session=None):
+        """Search online for series that can be added to a list."""
+        query = lookup_parser.parse_args()['query'].strip()
+        if not query:
+            raise BadRequest('query must not be empty')
+        try:
+            return jsonify(search_series(query))
+        except LookupError as e:
+            raise APIError(e.args[0])
