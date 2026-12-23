@@ -6,6 +6,7 @@ from flexget.event import event
 from flexget.manager import Session
 from flexget.plugin import DependencyError
 from flexget.terminal import TerminalTable, console, table_parser
+from flexget.utils.tools import parse_episode_identifier
 
 from . import db
 from .series_list import SeriesList
@@ -47,6 +48,14 @@ def identifier_type(identifier):
     if value.isdecimal() and str(int(value)) == value:
         value = int(value)
     return name, value
+
+
+def begin_type(begin):
+    try:
+        parse_episode_identifier(begin, identify_season=True)
+    except ValueError as e:
+        raise ArgumentTypeError(str(e))
+    return db.normalize_begin(begin)
 
 
 def do_cli(manager, options):
@@ -92,6 +101,7 @@ def series_list_list(options):
             '#',
             'Series Name',
             'Series year',
+            'Begin',
             *id_names,
             table_type=options.table_type,
             title=f'{len(all_series)} Series in series list: `{options.list_name}`',
@@ -101,6 +111,7 @@ def series_list_list(options):
                 str(series.id),
                 series.title,
                 str(series.year or ''),
+                series.begin or '',
                 *(str(series.ids.get(name, '')) for name in id_names),
             )
     console(table)
@@ -127,6 +138,11 @@ def series_list_add(options):
     if entry in series_list:
         console(f'Series {name} already exists in list {options.list_name}, updating')
     series_list.add(entry)
+    if options.begin:
+        with Session() as session:
+            list_id = db.get_list_by_name(options.list_name, session).id
+            db.find_series(list_id, entry, session).begin = options.begin
+        console(f'begin: {options.begin}')
     for key, value in identifiers.items():
         console(f'{key}: {value}')
     console(f'Successfully added series {name} to series list {options.list_name}')
@@ -181,6 +197,15 @@ def register_parser_arguments():
         type=identifier_type,
         help='Can be a string or a list of string with the format tvdb_id=XXX, tvmaze_id=XXX, etc',
     )
+    begin_parser = ArgumentParser(add_help=False)
+    begin_parser.add_argument(
+        '-b',
+        '--begin',
+        metavar='<begin>',
+        type=begin_type,
+        help='First episode or season to get, in the format of SxxEyy, Sxx, yyyy-mm-dd or an episode number. '
+        'Applied when a task using the list with configure_series is run',
+    )
     list_name_parser = ArgumentParser(add_help=False)
     list_name_parser.add_argument(
         'list_name',
@@ -199,8 +224,8 @@ def register_parser_arguments():
     )
     subparsers.add_parser(
         'add',
-        parents=[list_name_parser, series_parser, identifiers_parser],
-        help='Add a series to a list',
+        parents=[list_name_parser, series_parser, identifiers_parser, begin_parser],
+        help='Add a series to a list, or update one that is already there',
     )
     subparsers.add_parser(
         'del',

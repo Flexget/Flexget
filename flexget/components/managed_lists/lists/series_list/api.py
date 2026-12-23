@@ -26,14 +26,24 @@ class ObjectsContainer:
         'additionalProperties': {'type': ['integer', 'string'], 'minLength': 1},
     }
 
+    begin_input = {'type': ['string', 'integer'], 'format': 'episode_or_season_id'}
+
     input_series = {
         'type': 'object',
         'properties': {
             'series_name': {'type': 'string', 'minLength': 1},
             'series_year': {'type': 'integer'},
             'series_identifiers': identifiers_object,
+            'begin': begin_input,
         },
         'required': ['series_name'],
+        'additionalProperties': False,
+    }
+
+    edit_series = {
+        'type': 'object',
+        'properties': {'begin': {'oneOf': [begin_input, {'type': 'null'}]}},
+        'required': ['begin'],
         'additionalProperties': False,
     }
 
@@ -46,8 +56,17 @@ class ObjectsContainer:
             'year': {'type': ['integer', 'null']},
             'list_id': {'type': 'integer'},
             'series_identifiers': identifiers_object,
+            'begin': {'type': ['string', 'null']},
         },
-        'required': ['id', 'added_on', 'title', 'year', 'list_id', 'series_identifiers'],
+        'required': [
+            'id',
+            'added_on',
+            'title',
+            'year',
+            'list_id',
+            'series_identifiers',
+            'begin',
+        ],
         'additionalProperties': False,
     }
 
@@ -109,6 +128,7 @@ identifiers_object_schema = api.schema_model(
     'series_list.identifiers_object', ObjectsContainer.identifiers_object
 )
 input_series_schema = api.schema_model('series_list.input_series', ObjectsContainer.input_series)
+edit_series_schema = api.schema_model('series_list.edit_series', ObjectsContainer.edit_series)
 series_object_schema = api.schema_model(
     'series_list.series_object', ObjectsContainer.series_object
 )
@@ -131,6 +151,11 @@ batch_remove_schema = api.schema_model(
 identifiers_doc = (
     'Series identifiers are given as an object, eg. `{"tvdb_id": 1234}`. '
     'See `/series_list/identifiers/` for the supported ones.'
+)
+
+begin_doc = (
+    '`begin` is the first episode or season to get, in the format of SxxEyy, Sxx, yyyy-mm-dd or an episode '
+    'number. It is applied to the series by the `configure_series` plugin, when a task using the list is run.'
 )
 
 series_list_parser = api.parser()
@@ -243,7 +268,7 @@ class SeriesListSeriesAPI(APIResource):
         response.headers.extend(pagination_headers(total_pages, total_items, len(series), request))
         return response
 
-    @api.validate(model=input_series_schema, description=identifiers_doc)
+    @api.validate(model=input_series_schema, description=f'{identifiers_doc} {begin_doc}')
     @api.response(201, model=series_object_schema)
     @api.response(Conflict)
     @api.response(BadRequest)
@@ -259,7 +284,13 @@ class SeriesListSeriesAPI(APIResource):
                 f'series "{data["series_name"]}" already exists in list {list_id} with id {existing.id}'
             )
         title, year = db.get_name_and_year(data)
-        series = db.SeriesListSeries(title=title, year=year, ids=identifiers, list_id=list_id)
+        series = db.SeriesListSeries(
+            title=title,
+            year=year,
+            ids=identifiers,
+            begin=db.normalize_begin(data.get('begin')),
+            list_id=list_id,
+        )
         session.add(series)
         session.commit()
         response = jsonify(series.to_dict())
@@ -294,6 +325,19 @@ class SeriesListSingleSeriesAPI(APIResource):
         series = get_series(list_id, series_id, session)
         validate_identifiers(request.json)
         series.ids = request.json
+        session.commit()
+        return jsonify(series.to_dict())
+
+    @api.validate(model=edit_series_schema, description=begin_doc)
+    @api.response(200, model=series_object_schema)
+    @api.doc(
+        description='Set the begin of the series. When it is `null` the list no longer sets it, '
+        'a series that already exists in the database is left as it is.'
+    )
+    def patch(self, list_id, series_id, session=None):
+        """Edit a series."""
+        series = get_series(list_id, series_id, session)
+        series.begin = db.normalize_begin(request.json['begin'])
         session.commit()
         return jsonify(series.to_dict())
 

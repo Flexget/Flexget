@@ -3,8 +3,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from flexget.components.managed_lists.lists.series_list.db import SeriesListSeries
 from flexget.components.managed_lists.lists.series_list.series_list import SeriesList
+from flexget.components.series.db import Series
 from flexget.entry import Entry
+from flexget.manager import Session
 from flexget.options import get_parser
 from flexget.terminal import capture_console
 
@@ -122,6 +125,34 @@ class TestSeriesListTasks:
         }
         assert task.find_entry('accepted', title='Castle.2009.S01E01.720p')['tvdb_id'] == 83462
 
+    def test_configure_series_begin(self, execute_task):
+        def set_begin(begin):
+            with Session() as session:
+                session.query(SeriesListSeries).one().begin = begin
+
+        def get_begin():
+            with Session() as session:
+                return session.query(Series).one().begin.identifier
+
+        execute_task('list_add_identifiers')
+        set_begin('S02')
+        # Creates the series
+        task = execute_task('configure_series')
+        assert task.find_entry('rejected', title='Castle.2009.S01E01.720p')
+        assert get_begin() == 'S02E01'
+
+        # Changing only the list is enough, and adding the series again does not lose it
+        set_begin('S01E01')
+        execute_task('list_add_identifiers')
+        task = execute_task('configure_series')
+        assert task.find_entry('accepted', title='Castle.2009.S01E01.720p')
+        assert get_begin() == 'S01E01'
+
+        # The series is left as it is when the list has no begin
+        set_begin(None)
+        execute_task('configure_series')
+        assert get_begin() == 'S01E01'
+
 
 class TestSeriesList:
     config = 'tasks: {}'
@@ -225,6 +256,17 @@ class TestSeriesListCLI:
     def test_invalid_identifier(self, cli, identifier):
         with pytest.raises(SystemExit):
             cli('add', 'mine', 'Castle', '-i', identifier)
+
+    def test_begin(self, cli):
+        cli('add', 'mine', 'Castle (2009)', '--begin', 's04e01')
+        assert 'S04E01' in cli('list', 'mine', '--porcelain')
+        # Kept when updating the series without begin
+        for args, begin in (([], 'S04E01'), (['-b', 'S05'], 'S05')):
+            cli('add', 'mine', 'castle (2009)', *args)
+            (entry,) = SeriesList('mine')
+            assert entry['configure_series_begin'] == begin
+        with pytest.raises(SystemExit):
+            cli('add', 'mine', 'Castle', '--begin', 'bla')
 
     def test_del_and_purge(self, cli):
         for title in ('First', '24', 'Last'):

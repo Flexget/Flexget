@@ -88,6 +88,30 @@ class TestSeriesListAPI:
         call('get', '1/series/1/', 404)
         call('delete', '1/series/1/', 404)
 
+    def test_begin(self, call, series_list):
+        series = call('json_post', '1/series/', 201, OC.series_object, {'series_name': 'a'})
+        assert series['begin'] is None
+        payload = {'series_name': 'b', 'begin': 's04e01'}
+        series = call('json_post', '1/series/', 201, OC.series_object, payload)
+        assert series['begin'] == 'S04E01'
+
+        for begin, stored in (
+            ('s02', 'S02'),
+            ('2020-01-31', '2020-01-31'),
+            (5, '5'),
+            (None, None),
+        ):
+            series = call('json_patch', '1/series/2/', 200, OC.series_object, {'begin': begin})
+            assert series['begin'] == stored
+            assert call('get', '1/series/2/', 200, OC.series_object) == series
+
+        for begin in ('', 'bla', 'E01', 0, True):
+            call('json_patch', '1/series/2/', 422, schema=None, payload={'begin': begin})
+            payload = {'series_name': 'c', 'begin': begin}
+            call('json_post', '1/series/', 422, schema=None, payload=payload)
+        call('json_patch', '1/series/2/', 422, schema=None, payload={})
+        call('json_patch', '1/series/10/', 404, payload={'begin': 'S01'})
+
     def test_pagination(self, call, series_list):
         for name in ('b', 'c', 'a'):
             call('json_post', '1/series/', 201, OC.series_object, {'series_name': name})

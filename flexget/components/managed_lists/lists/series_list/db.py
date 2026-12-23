@@ -20,6 +20,11 @@ def supported_ids() -> list[str]:
     return [p.instance.series_identifier for p in plugin.get_plugins(interface='series_metainfo')]
 
 
+def normalize_begin(begin: str | int | None) -> str | None:
+    """Return a valid episode or season identifier in the form it is stored in."""
+    return None if begin is None else str(begin).upper()
+
+
 def get_name_and_year(entry) -> tuple[str, int | None]:
     """Return name and year of the series, with the year separated from the name when it is certain to be one.
 
@@ -62,6 +67,8 @@ class SeriesListSeries(Base):
     year: Mapped[int | None]
     # Maps identifier field name to its value. JSON retains the type of the value.
     ids: Mapped[dict] = mapped_column(JSON, default=dict)
+    # First episode or season to get, or None to not have an opinion on it
+    begin: Mapped[str | None]
     list_id: Mapped[int] = mapped_column(ForeignKey(SeriesListList.id), index=True)
     list_: Mapped[SeriesListList] = relationship(back_populates='series')
 
@@ -78,6 +85,9 @@ class SeriesListSeries(Base):
             if not strip_year:
                 entry['title'] = f'{self.title} ({self.year})'
         entry.update(self.ids)
+        if self.begin:
+            # The configure_series plugin uses this as the `begin` setting of the series
+            entry['configure_series_begin'] = self.begin
         return entry
 
     def to_dict(self):
@@ -88,6 +98,7 @@ class SeriesListSeries(Base):
             'year': self.year,
             'list_id': self.list_id,
             'series_identifiers': self.ids,
+            'begin': self.begin,
         }
 
 

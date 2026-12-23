@@ -89,6 +89,8 @@ class PluginSeriesList:
       configure_series:
         from:
           series_list: my shows
+
+    A series may have `begin`, set through the API or the CLI, which `configure_series` applies to the series.
     """
 
     schema = {
