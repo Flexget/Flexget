@@ -1,12 +1,13 @@
 from argparse import ArgumentParser, ArgumentTypeError
 
 from flexget import options, plugin
+from flexget.components.series.db import set_series_begin
 from flexget.entry import Entry
 from flexget.event import event
 from flexget.manager import Session
 from flexget.plugin import DependencyError
 from flexget.terminal import TerminalTable, console, table_parser
-from flexget.utils.tools import parse_episode_identifier
+from flexget.utils.tools import parse_episode_identifier, split_title_year
 
 from . import db
 from .series_list import SeriesList
@@ -39,10 +40,10 @@ def identifier_type(identifier):
             f'Received identifier in wrong format: {identifier}, '
             'should be in keyword format like `tvdb_id=1234567`'
         )
-    if name not in db.supported_ids():
+    if name not in db.supported_identifiers():
         raise ArgumentTypeError(
             f'Received unsupported identifier {identifier}. '
-            f'Should be one of {", ".join(db.supported_ids())}'
+            f'Should be one of {", ".join(db.supported_identifiers())}'
         )
     # Most of the identifiers are integers, retain values that would not survive the conversion
     if value.isdecimal() and str(int(value)) == value:
@@ -55,7 +56,7 @@ def begin_type(begin):
         parse_episode_identifier(begin, identify_season=True)
     except ValueError as e:
         raise ArgumentTypeError(str(e))
-    return db.normalize_begin(begin)
+    return begin.upper()
 
 
 def do_cli(manager, options):
@@ -65,7 +66,7 @@ def do_cli(manager, options):
     elif options.list_action == 'list':
         series_list_list(options)
     elif options.list_action == 'add':
-        series_list_add(options)
+        series_list_add(manager, options)
     elif options.list_action == 'del':
         series_list_del(options)
     elif options.list_action == 'purge':
@@ -83,7 +84,7 @@ def series_list_lists(options):
     """Show all series lists."""
     table = TerminalTable('#', 'List Name', table_type=options.table_type)
     with Session() as session:
-        for series_list in session.query(db.SeriesListList):
+        for series_list in session.query(db.SeriesList):
             table.add_row(str(series_list.id), series_list.name)
     console(table)
 
@@ -94,14 +95,19 @@ def series_list_list(options):
         series_list = get_list(options, session)
         if not series_list:
             return
-        all_series = sorted(series_list.series, key=lambda s: s.added, reverse=True)
+        members = sorted(series_list.members, key=lambda m: m.added, reverse=True)
+        all_series = [member.series for member in members]
         # Only show identifiers that are actually used
-        id_names = [name for name in db.supported_ids() if any(name in s.ids for s in all_series)]
+        id_names = [
+            name
+            for name in db.supported_identifiers()
+            if any(name in s.identifiers for s in all_series)
+        ]
         table = TerminalTable(
             '#',
             'Series Name',
-            'Series year',
             'Begin',
+            'In tasks',
             *id_names,
             table_type=options.table_type,
             title=f'{len(all_series)} Series in series list: `{options.list_name}`',
@@ -109,16 +115,19 @@ def series_list_list(options):
         for series in all_series:
             table.add_row(
                 str(series.id),
-                series.title,
-                str(series.year or ''),
-                series.begin or '',
-                *(str(series.ids.get(name, '')) for name in id_names),
+                series.name,
+                series.begin.identifier if series.begin else '',
+                ', '.join(task.name for task in series.in_tasks),
+                *(str(series.identifiers.get(name, '')) for name in id_names),
             )
     console(table)
 
 
-def series_list_add(options):
-    name, year = db.get_name_and_year({'series_name': options.series_title})
+def series_list_add(manager, options):
+    name, year = options.series_title, None
+    # A number without parentheses may be a part of the name, eg. `Space 1999`
+    if name.endswith(')'):
+        name, year = split_title_year(name)
     identifiers = dict(options.identifiers or [])
 
     console(f'Trying to lookup series: `{options.series_title}`')
@@ -135,14 +144,24 @@ def series_list_add(options):
     if year:
         entry['series_year'] = year
     series_list = SeriesList(options.list_name)
-    if entry in series_list:
-        console(f'Series {name} already exists in list {options.list_name}, updating')
+    with Session() as session:
+        if entry in series_list:
+            console(f'Series {name} already exists in list {options.list_name}, updating')
+        elif not db.find_series(entry, session):
+            for similar in db.find_similar(db.get_series_name(entry), session):
+                console(
+                    f'Note: `{similar.name}` is already in the database, and is treated as a different series'
+                )
     series_list.add(entry)
     if options.begin:
         with Session() as session:
-            list_id = db.get_list_by_name(options.list_name, session).id
-            db.find_series(list_id, entry, session).begin = options.begin
-        console(f'begin: {options.begin}')
+            try:
+                set_series_begin(db.find_series(entry, session), options.begin)
+            except ValueError as e:
+                console(f'Unable to set begin: {e}')
+            else:
+                console(f'begin: {options.begin}')
+        manager.config_changed()
     for key, value in identifiers.items():
         console(f'{key}: {value}')
     console(f'Successfully added series {name} to series list {options.list_name}')
@@ -153,17 +172,19 @@ def series_list_del(options):
         series_list = get_list(options, session)
         if not series_list:
             return
-        series = None
+        member = None
         if options.series.isdecimal():
-            series = next((s for s in series_list.series if s.id == int(options.series)), None)
+            member = session.get(db.SeriesListMember, (series_list.id, int(options.series)))
         # Name of the series may be a number as well
-        if not series:
-            series = db.find_series(series_list.id, {'series_name': options.series}, session)
-        if not series:
+        if not member:
+            series = db.find_series({'series_name': options.series}, session, series_list.id)
+            if series:
+                member = session.get(db.SeriesListMember, (series_list.id, series.id))
+        if not member:
             console(f'Could not find series {options.series} in list {options.list_name}')
             return
-        console(f'Removing series {series.title} from list {options.list_name}')
-        session.delete(series)
+        console(f'Removing series {member.series.name} from list {options.list_name}')
+        session.delete(member)
 
 
 def series_list_purge(options):
@@ -203,8 +224,7 @@ def register_parser_arguments():
         '--begin',
         metavar='<begin>',
         type=begin_type,
-        help='First episode or season to get, in the format of SxxEyy, Sxx, yyyy-mm-dd or an episode number. '
-        'Applied when a task using the list with configure_series is run',
+        help='First episode or season to get, in the format of SxxEyy, Sxx, yyyy-mm-dd or an episode number',
     )
     list_name_parser = ArgumentParser(add_help=False)
     list_name_parser.add_argument(
@@ -235,5 +255,5 @@ def register_parser_arguments():
     subparsers.add_parser(
         'purge',
         parents=[list_name_parser],
-        help='Removes an entire list with all of its series. Use this with caution',
+        help='Removes an entire list. The series that were on it are not removed from the database',
     )

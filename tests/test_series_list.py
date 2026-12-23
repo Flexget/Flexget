@@ -3,9 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from flexget.components.managed_lists.lists.series_list.db import SeriesListSeries
-from flexget.components.managed_lists.lists.series_list.series_list import SeriesList
-from flexget.components.series.db import Series
+from flexget.components.series import db
+from flexget.components.series.series_list.series_list import SeriesList
 from flexget.entry import Entry
 from flexget.manager import Session
 from flexget.options import get_parser
@@ -21,11 +20,6 @@ class TestSeriesListTasks:
         tasks:
           list_get:
             series_list: test_list
-
-          list_get_strip_year:
-            series_list:
-              list_name: test_list
-              strip_year: yes
 
           list_add:
             mock:
@@ -93,11 +87,10 @@ class TestSeriesListTasks:
         execute_task('list_add_identifiers')
         entry = execute_task('list_get').entries[0]
         assert entry['title'] == 'Castle (2009)'
-        assert entry['series_name'] == 'Castle'
+        assert entry['series_name'] == 'Castle (2009)'
         assert entry['series_year'] == 2009
         assert entry['tvdb_id'] == 83462
         assert 'fake_id_name' not in entry
-        assert execute_task('list_get_strip_year').entries[0]['title'] == 'Castle'
 
     @pytest.mark.parametrize(
         ('task_name', 'accepted', 'rejected', 'remaining'),
@@ -126,32 +119,26 @@ class TestSeriesListTasks:
         assert task.find_entry('accepted', title='Castle.2009.S01E01.720p')['tvdb_id'] == 83462
 
     def test_configure_series_begin(self, execute_task):
-        def set_begin(begin):
-            with Session() as session:
-                session.query(SeriesListSeries).one().begin = begin
-
-        def get_begin():
-            with Session() as session:
-                return session.query(Series).one().begin.identifier
-
         execute_task('list_add_identifiers')
-        set_begin('S02')
-        # Creates the series
+        with Session() as session:
+            db.set_series_begin(session.query(db.Series).one(), 'S02')
         task = execute_task('configure_series')
         assert task.find_entry('rejected', title='Castle.2009.S01E01.720p')
-        assert get_begin() == 'S02E01'
+        # Task follows the same series that is on the list
+        with Session() as session:
+            series = session.query(db.Series).one()
+            assert series.begin.identifier == 'S02E01'
+            assert [t.name for t in series.in_tasks] == ['configure_series']
+            assert len(series.list_memberships) == 1
 
-        # Changing only the list is enough, and adding the series again does not lose it
-        set_begin('S01E01')
+    def test_adding_followed_series(self, execute_task):
+        with Session() as session:
+            series = db.Series()
+            series.name = 'castle 2009'
+            session.add(series)
         execute_task('list_add_identifiers')
-        task = execute_task('configure_series')
-        assert task.find_entry('accepted', title='Castle.2009.S01E01.720p')
-        assert get_begin() == 'S01E01'
-
-        # The series is left as it is when the list has no begin
-        set_begin(None)
-        execute_task('configure_series')
-        assert get_begin() == 'S01E01'
+        with Session() as session:
+            assert session.query(db.Series).one().identifiers == {'tvdb_id': 83462}
 
 
 class TestSeriesList:
@@ -200,6 +187,38 @@ class TestSeriesList:
         assert entry['title'] == 'Castle (2009)'
         assert entry['tvdb_id'] == 83462
         assert entry['tvmaze_id'] == 7
+
+    def test_series_is_shared_between_lists(self, series_list):
+        other_list = SeriesList('other')
+        for list_ in (series_list, other_list):
+            list_.add(Entry(title='Castle (2009)', url='', tvdb_id=83462))
+        with Session() as session:
+            assert session.query(db.Series).count() == 1
+        series_list.discard(Entry(title='Castle (2009)', url=''))
+        assert len(series_list) == 0
+        assert len(other_list) == 1
+
+    def test_identifier_types(self, series_list):
+        series_list.add(Entry(title='a', url='', tvdb_id='83462', emby_series_id='0123'))
+        (entry,) = series_list
+        assert (entry['tvdb_id'], entry['emby_series_id']) == (83462, '0123')
+
+    def test_removing_series(self, series_list):
+        series_list.add(Entry(title='Castle', url='', tvdb_id=83462))
+        db.remove_series('Castle')
+        assert len(series_list) == 0
+        with Session() as session:
+            assert session.query(db.SeriesIdentifier).count() == 0
+
+    def test_database_cleanup(self, manager, series_list):
+        for title in ('Castle', 'Lost'):
+            series_list.add(Entry(title=title, url='', tvdb_id=1 if title == 'Lost' else 2))
+        series_list.discard(Entry(title='Lost', url=''))
+        with Session() as session:
+            db.db_cleanup(manager, session)
+        with Session() as session:
+            assert [s.name for s in session.query(db.Series)] == ['Castle']
+            assert [i.value for i in session.query(db.SeriesIdentifier)] == [2]
 
 
 class TestSeriesListCLI:
@@ -261,15 +280,20 @@ class TestSeriesListCLI:
         cli('add', 'mine', 'Castle (2009)', '--begin', 's04e01')
         assert 'S04E01' in cli('list', 'mine', '--porcelain')
         # Kept when updating the series without begin
-        for args, begin in (([], 'S04E01'), (['-b', 'S05'], 'S05')):
+        for args, begin in (([], 'S04E01'), (['-b', 'S05'], 'S05E01')):
             cli('add', 'mine', 'castle (2009)', *args)
-            (entry,) = SeriesList('mine')
-            assert entry['configure_series_begin'] == begin
+            with Session() as session:
+                assert session.query(db.Series).one().begin.identifier == begin
         with pytest.raises(SystemExit):
             cli('add', 'mine', 'Castle', '--begin', 'bla')
 
+    def test_similar(self, cli):
+        cli('add', 'mine', 'Castle')
+        assert '`Castle` is already in the database' in cli('add', 'mine', 'Castle (2009)')
+        assert 'Note' not in cli('add', 'mine', 'Castle (2009)')
+
     def test_del_and_purge(self, cli):
-        for title in ('First', '24', 'Last'):
+        for title in ('First', '24', 'Last'):  # ids 1, 2 and 3
             cli('add', title)
         cli('del', '1')
         cli('del', '24')
