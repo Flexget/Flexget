@@ -4,7 +4,10 @@ import pytest
 
 from flexget.api.app import base_message
 from flexget.components.series.api import ObjectsContainer as SeriesOC
+from flexget.components.series.db import Episode, EpisodeRelease
 from flexget.components.series.series_list.api import ObjectsContainer as OC
+from flexget.manager import Session
+from flexget.task import TaskConfigHash
 from flexget.utils import json, requests
 
 
@@ -128,12 +131,48 @@ class TestSeriesListAPI:
 
         add('a', series_identifiers={'tvdb_id': 1})
         assert edit(begin_episode='s04')['begin_episode']['identifier'] == 'S04E01'
-        edit(400, begin_episode=5)
         edit(begin_episode=None)
         show = call('get', '/series/1/', 200, schema=None)
         assert json.loads(show.get_data(as_text=True))['begin_episode'] is None
         assert edit(identifiers={'tvmaze_id': 7})['identifiers'] == {'tvdb_id': 1, 'tvmaze_id': 7}
         edit(400, identifiers={'bla': 7})
+
+    def test_edit_begin_type(self, call, add):
+        def edit(begin, status=200):
+            schema = SeriesOC.single_series_object if status == 200 else base_message
+            call('json_put', '/series/1/', status, schema, {'begin_episode': begin})
+
+        # The first one was a mistake
+        add('a', begin='7')
+        edit('S04E01')
+        edit('7')
+        edit(None)
+        edit('S04E01')
+        with Session() as session:
+            episode = session.query(Episode).first()
+            episode.releases.append(EpisodeRelease())
+        edit('7', 400)
+
+    def test_begin_reprocesses_entries(self, call, add):
+        def is_modified():
+            with Session() as session:
+                return not session.query(TaskConfigHash).count()
+
+        def set_hash():
+            with Session() as session:
+                session.add(TaskConfigHash(task='test', hash='hash'))
+
+        with mock.patch('flexget.manager.fire_event') as fire_event:
+            set_hash()
+            add('a')
+            assert not is_modified()
+            add('b', begin='S01')
+            assert is_modified()
+            set_hash()
+            call('json_put', '/series/1/', 200, schema=None, payload={'begin_episode': 'S02'})
+            assert is_modified()
+        # It would restart the web server in the middle of the request
+        assert not fire_event.called
 
     def test_batch_remove(self, call, add, names):
         for name in ('a', 'b', 'c'):

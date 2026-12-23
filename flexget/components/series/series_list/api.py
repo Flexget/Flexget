@@ -246,9 +246,6 @@ class SeriesListSeriesAPI(APIResource):
             set_begin(series, data['begin'])
         db.add_to_list(series, series_list)
         session.commit()
-        if 'begin' in data:
-            # Make tasks reconsider entries they have already seen
-            self.manager.config_changed()
         response = jsonify(series_details(series, begin=True, latest=True))
         response.status_code = 201
         return response

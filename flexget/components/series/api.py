@@ -3,6 +3,7 @@ from math import ceil
 
 from flask import jsonify, request
 from flask_restx import inputs
+from sqlalchemy.orm import object_session
 from sqlalchemy.orm.exc import NoResultFound
 
 from flexget import plugin
@@ -18,6 +19,7 @@ from flexget.api.app import (
 )
 from flexget.event import fire_event
 from flexget.plugin import PluginError
+from flexget.task import config_changed
 
 from . import db
 from .utils import normalize_series_name
@@ -254,13 +256,19 @@ ep_identifier_doc = (
 
 def set_begin(show, ep_id):
     """Set begin of the show, or clear it when `ep_id` is `None`."""
+    if show.begin and not any(entity.releases for entity in show.episodes + show.seasons):
+        # The type is only known from the earlier begin, which may have been a mistake
+        show.identified_by = ''
     if ep_id is None:
         show.begin = None
-        return
-    try:
-        db.set_series_begin(show, ep_id)
-    except ValueError as e:
-        raise BadRequest(str(e))
+    else:
+        try:
+            db.set_series_begin(show, ep_id)
+        except ValueError as e:
+            raise BadRequest(str(e))
+    # Make tasks reconsider entries they have already seen, as the CLI does. Not with the method of the manager,
+    # which restarts the web server as well.
+    config_changed(session=object_session(show))
 
 
 def update_identifiers(show, identifiers):
@@ -487,10 +495,6 @@ class SeriesShowAPI(APIResource):
             except PluginError as e:
                 # Alternate name already exist for a different show
                 raise Conflict(e.value)
-        if 'begin_episode' in data:
-            session.commit()
-            # Make tasks reconsider entries they have already seen, as the CLI does
-            self.manager.config_changed()
         return jsonify(series_details(show, begin=ep_id is not None))
 
 
