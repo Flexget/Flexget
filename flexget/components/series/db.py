@@ -17,13 +17,14 @@ from sqlalchemy import (
     delete,
     desc,
     func,
+    or_,
     select,
     text,
     update,
 )
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.hybrid import Comparator, hybrid_property
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, attribute_keyed_dict, mapped_column, relationship
 
 from flexget import db_schema, plugin
 from flexget.components.series.utils import normalize_series_name
@@ -102,6 +103,29 @@ class Series(Base):
     seasons: Mapped[list[Season]] = relationship(
         back_populates='series', cascade='all, delete-orphan'
     )
+
+    list_memberships: Mapped[list[SeriesListMember]] = relationship(
+        back_populates='series', cascade='all, delete-orphan'
+    )
+
+    _identifiers: Mapped[dict[str, SeriesIdentifier]] = relationship(
+        collection_class=attribute_keyed_dict('name'), cascade='all, delete-orphan'
+    )
+
+    @property
+    def identifiers(self) -> dict[str, int | str]:
+        """Identifiers of the series in online databases by field name, eg. `{'tvdb_id': 1234}`."""
+        return {name: identifier.value for name, identifier in self._identifiers.items()}
+
+    @identifiers.setter
+    def identifiers(self, identifiers: dict[str, int | str]) -> None:
+        for name in self._identifiers.keys() - identifiers.keys():
+            del self._identifiers[name]
+        for name, value in identifiers.items():
+            if name in self._identifiers:
+                self._identifiers[name].value = value
+            else:
+                self._identifiers[name] = SeriesIdentifier(name=name, value=value)
 
     # Make a special property that indexes case-insensitive lookups on name, but stores/returns specified case
     @hybrid_property
@@ -553,6 +577,57 @@ class SeriesTask(Base):
         self.name = name
 
 
+class SeriesIdentifier(Base):
+    """Identifier of a series in an online database."""
+
+    __tablename__ = 'series_identifiers'
+
+    series_id: Mapped[int] = mapped_column(ForeignKey('series.id'), primary_key=True)
+    name: Mapped[str] = mapped_column(primary_key=True)
+    _value: Mapped[str] = mapped_column('value')
+
+    @hybrid_property
+    def value(self) -> int | str:
+        # Most of the identifiers are integers, retain values that would not survive the conversion
+        if self._value.isdecimal() and str(int(self._value)) == self._value:
+            return int(self._value)
+        return self._value
+
+    @value.setter
+    def value(self, value: int | str) -> None:
+        self._value = str(value)
+
+    @value.expression
+    def value(cls):
+        return cls._value
+
+
+class SeriesList(Base):
+    """Named list of series, managed by the user or by tasks with the `series_list` plugin."""
+
+    __tablename__ = 'series_lists'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(unique=True)
+    added: Mapped[datetime] = mapped_column(default=datetime.now)
+    members: Mapped[list[SeriesListMember]] = relationship(
+        back_populates='list_', cascade='all, delete-orphan'
+    )
+
+    def to_dict(self) -> dict:
+        return {'id': self.id, 'name': self.name, 'added_on': self.added}
+
+
+class SeriesListMember(Base):
+    __tablename__ = 'series_list_members'
+
+    list_id: Mapped[int] = mapped_column(ForeignKey('series_lists.id'), primary_key=True)
+    series_id: Mapped[int] = mapped_column(ForeignKey('series.id'), primary_key=True, index=True)
+    added: Mapped[datetime] = mapped_column(default=datetime.now)
+    list_: Mapped[SeriesList] = relationship(back_populates='members')
+    series: Mapped[Series] = relationship(back_populates='list_memberships')
+
+
 Index('episode_series_identifier', Episode.series_id, Episode.identifier)
 
 
@@ -750,16 +825,21 @@ def db_cleanup(manager, session: Session) -> None:
     )
     if result:
         logger.verbose('Removed {} episodes without releases.', result)
-    # Clean up series without episodes that aren't in any tasks
+    # Clean up series without episodes that aren't in any tasks or lists
     result = (
         session
         .query(Series)
         .filter(~Series.episodes.any())
         .filter(~Series.in_tasks.any())
+        .filter(~Series.list_memberships.any())
         .delete(False)
     )
     if result:
         logger.verbose('Removed {} series without episodes.', result)
+    # Above does not cascade, and the id of a removed series may be given to a new one
+    session.query(SeriesIdentifier).filter(
+        SeriesIdentifier.series_id.not_in(select(Series.id))
+    ).delete(False)
 
 
 def set_alt_names(alt_names: Iterable[str], db_series: Series, session: Session) -> None:
@@ -936,21 +1016,23 @@ def get_series_summary(
     descending: bool | None = None,
     session: Session = None,
     name: str | None = None,
+    list_id: int | None = None,
 ) -> int | Iterable[Series]:
     """Return a query with results for all series.
 
-    :param configured: 'configured' for shows in config, 'unconfigured' for shows not in config, 'all' for both.
-        Default is 'all'
+    :param configured: 'configured' for shows in config, 'unconfigured' for shows not in config, 'active' for shows
+        that are in config or on a series list, 'all' for everything. Default is 'configured'
     :param premieres: Return only shows with 1 season and less than 3 episodes
     :param count: Decides whether to return count of all shows or data itself
     :param session: Passed session
+    :param list_id: Return only shows on the series list with this id
     :return:
     """
     if not configured:
         configured = 'configured'
-    elif configured not in ['configured', 'unconfigured', 'all']:
+    elif configured not in ['configured', 'unconfigured', 'active', 'all']:
         raise LookupError(
-            '"configured" parameter must be either "configured", "unconfigured", or "all"'
+            '"configured" parameter must be either "configured", "unconfigured", "active", or "all"'
         )
     query = session.query(Series)
     query = (
@@ -964,6 +1046,10 @@ def get_series_summary(
         query = query.having(func.count(SeriesTask.id) >= 1)
     elif configured == 'unconfigured':
         query = query.having(func.count(SeriesTask.id) < 1)
+    elif configured == 'active':
+        query = query.filter(or_(Series.in_tasks.any(), Series.list_memberships.any()))
+    if list_id is not None:
+        query = query.filter(Series.list_memberships.any(SeriesListMember.list_id == list_id))
     if name:
         query = query.filter(Series._name_normalized.contains(name))
     if premieres:
@@ -972,8 +1058,19 @@ def get_series_summary(
         ).filter(EpisodeRelease.downloaded)
     if count:
         return query.group_by(Series).count()
-    order_by = Series.name if sort_by == 'show_name' else func.max(EpisodeRelease.first_seen)
-    query = query.order_by(desc(order_by)) if descending else query.order_by(order_by)
+    if sort_by == 'show_name':
+        order_by = Series.name
+    elif sort_by == 'added_to_list':
+        added = select(func.max(SeriesListMember.added)).where(
+            SeriesListMember.series_id == Series.id
+        )
+        if list_id is not None:
+            added = added.where(SeriesListMember.list_id == list_id)
+        order_by = added.correlate(Series).scalar_subquery()
+    else:
+        order_by = func.max(EpisodeRelease.first_seen)
+    # Order by id as well to have stable pages when the sorted values are equal
+    query = query.order_by(desc(order_by) if descending else order_by, Series.id)
 
     return query.slice(start, stop)
 
@@ -1181,6 +1278,11 @@ def new_entities_after(since_entity: Season | Episode) -> tuple[int, str]:
     series = since_entity.series
     func = new_seasons_after if since_entity.is_season else new_eps_after
     return func(series, since_entity, session)
+
+
+def supported_identifiers() -> list[str]:
+    """Return the series identifier fields registered by the series metainfo plugins."""
+    return [p.instance.series_identifier for p in plugin.get_plugins(interface='series_metainfo')]
 
 
 def set_series_begin(series: Series, ep_id: str | int) -> tuple[str, str]:
