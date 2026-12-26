@@ -472,10 +472,37 @@ class TVDBSeriesSearchResult(Base):
         return False
 
 
+def _tvmaze_series_id(name):
+    """Resolve a TheTVDB series id through TVMaze."""
+    try:
+        from flexget.components.tvmaze.api_tvmaze import APITVMaze
+
+        series = APITVMaze.series_lookup(series_name=name)
+    except (ImportError, LookupError) as e:
+        logger.debug('Unable to resolve {} through TVMaze: {}', name, e)
+        return None
+    return series.tvdb_id if series else None
+
+
+def _search_series_by_name(name, language=None):
+    """Search TheTVDB by name, falling back to TVMaze when name search returns 404."""
+    try:
+        return TVDBRequest().get('search/series', name=name, language=language)
+    except requests.RequestException as e:
+        if getattr(getattr(e, 'response', None), 'status_code', None) != 404:
+            raise
+        tvdb_id = _tvmaze_series_id(name)
+        if not tvdb_id:
+            raise
+        logger.debug('TheTVDB name search failed for {!r}, using TVMaze TVDB ID {}', name, tvdb_id)
+        series = TVDBRequest().get(f'series/{tvdb_id}', language=language)
+        return [series] if series else []
+
+
 def find_series_id(name, language=None):
     """Look up the tvdb id for a series."""
     try:
-        series = TVDBRequest().get('search/series', name=name, language=language)
+        series = _search_series_by_name(name, language=language)
     except requests.RequestException as e:
         raise LookupError(f'Unable to get search results for {name}: {e}')
 
@@ -752,7 +779,10 @@ def search_for_series(
     if not series_search_results or any(series.expired for series in series_search_results):
         try:
             logger.debug('trying to fetch TVDB search results from TVDB')
-            fetched_results = TVDBRequest().get(lookup_url, language=language)
+            if search_name:
+                fetched_results = _search_series_by_name(search_name, language=language)
+            else:
+                fetched_results = TVDBRequest().get(lookup_url, language=language)
         except requests.RequestException as e:
             raise LookupError(f'Error searching series from TVDb ({e})')
         series_search_results = [

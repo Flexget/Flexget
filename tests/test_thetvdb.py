@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 import pytest
+from requests import HTTPError
 
 from flexget.components.thetvdb.api_tvdb import (
     TVDBEpisode,
@@ -12,6 +13,7 @@ from flexget.components.thetvdb.api_tvdb import (
     lookup_series,
     mark_expired,
     persist,
+    search_for_series,
 )
 from flexget.manager import Session
 
@@ -184,6 +186,60 @@ class TestTVDBLookup:
     def test_find_series_with_languages(self, mocked_expired, execute_task):
         assert find_series_id('Tegenlicht', 'nl') == 252712
         assert find_series_id('החממה', 'he') == 270698
+
+
+class TestTVDBNameSearchFallback:
+    config = 'tasks: {}'
+
+    @staticmethod
+    def _not_found():
+        return HTTPError(response=mock.Mock(status_code=404))
+
+    @staticmethod
+    def _series_data():
+        return {
+            'id': 78901,
+            'seriesName': 'Supernatural',
+            'aliases': [],
+            'firstAired': '2005-09-13',
+            'banner': 'graphical/78901-g45.jpg',
+            'network': 'The CW',
+            'overview': 'Two brothers hunt supernatural beings.',
+            'status': 'Ended',
+        }
+
+    def test_find_series_id_uses_tvmaze_when_name_search_returns_404(self):
+        with (
+            mock.patch.object(
+                TVDBRequest, 'get', side_effect=[self._not_found(), self._series_data()]
+            ) as tvdb_get,
+            mock.patch(
+                'flexget.components.tvmaze.api_tvmaze.APITVMaze.series_lookup',
+                return_value=mock.Mock(tvdb_id=78901),
+            ) as tvmaze_lookup,
+        ):
+            assert find_series_id('Supernatural') == 78901
+        tvmaze_lookup.assert_called_once_with(series_name='Supernatural')
+        tvdb_get.assert_any_call('series/78901', language=None)
+
+    def test_search_for_series_uses_tvmaze_when_name_search_returns_404(self, manager):
+        with (
+            mock.patch.object(
+                TVDBRequest, 'get', side_effect=[self._not_found(), self._series_data()]
+            ) as tvdb_get,
+            mock.patch(
+                'flexget.components.tvmaze.api_tvmaze.APITVMaze.series_lookup',
+                return_value=mock.Mock(tvdb_id=78901),
+            ),
+            Session() as session,
+        ):
+            results = search_for_series(
+                search_name='Supernatural', force_search=True, session=session
+            )
+            assert len(results) == 1
+            assert results[0].id == 78901
+            assert results[0].name == 'Supernatural'
+        tvdb_get.assert_any_call('series/78901', language=None)
 
 
 @pytest.mark.online
