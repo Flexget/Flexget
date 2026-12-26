@@ -210,9 +210,7 @@ class TestTVDBNameSearchFallback:
 
     def test_find_series_id_uses_tvmaze_when_name_search_returns_404(self):
         with (
-            mock.patch.object(
-                TVDBRequest, 'get', side_effect=[self._not_found(), self._series_data()]
-            ) as tvdb_get,
+            mock.patch.object(TVDBRequest, 'get', side_effect=self._not_found()) as tvdb_get,
             mock.patch(
                 'flexget.components.tvmaze.api_tvmaze.APITVMaze.series_lookup',
                 return_value=mock.Mock(tvdb_id=78901),
@@ -220,7 +218,19 @@ class TestTVDBNameSearchFallback:
         ):
             assert find_series_id('Supernatural') == 78901
         tvmaze_lookup.assert_called_once_with(series_name='Supernatural')
-        tvdb_get.assert_any_call('series/78901', language=None)
+        tvdb_get.assert_called_once_with('search/series', name='Supernatural', language=None)
+
+    def test_find_series_id_does_not_fall_back_on_non_404(self):
+        error = HTTPError(response=mock.Mock(status_code=500))
+        with (
+            mock.patch.object(TVDBRequest, 'get', side_effect=error),
+            mock.patch(
+                'flexget.components.tvmaze.api_tvmaze.APITVMaze.series_lookup'
+            ) as tvmaze_lookup,
+            pytest.raises(LookupError),
+        ):
+            find_series_id('Supernatural')
+        tvmaze_lookup.assert_not_called()
 
     def test_search_for_series_uses_tvmaze_when_name_search_returns_404(self, manager):
         with (
@@ -240,6 +250,25 @@ class TestTVDBNameSearchFallback:
             assert results[0].id == 78901
             assert results[0].name == 'Supernatural'
         tvdb_get.assert_any_call('series/78901', language=None)
+
+    def test_search_for_series_prefers_imdb_id_over_search_name(self, manager):
+        with (
+            mock.patch.object(TVDBRequest, 'get', return_value=[self._series_data()]) as tvdb_get,
+            mock.patch(
+                'flexget.components.tvmaze.api_tvmaze.APITVMaze.series_lookup'
+            ) as tvmaze_lookup,
+            Session() as session,
+        ):
+            results = search_for_series(
+                search_name='Supernatural',
+                imdb_id='tt1234567',
+                force_search=True,
+                session=session,
+            )
+            assert len(results) == 1
+            assert results[0].lookup_term == 'tt1234567'
+        tvdb_get.assert_called_once_with('search/series?imdbId=tt1234567', language=None)
+        tvmaze_lookup.assert_not_called()
 
 
 @pytest.mark.online
