@@ -477,18 +477,24 @@ def _tvmaze_series_id(name):
     try:
         from flexget.components.tvmaze.api_tvmaze import APITVMaze
 
+        # shortcut: TVMaze fallback only matches titles TVMaze indexes (mainly English), upgrade if localized names matter
         series = APITVMaze.series_lookup(series_name=name)
     except (ImportError, LookupError) as e:
         logger.debug('Unable to resolve {} through TVMaze: {}', name, e)
         return None
-    return series.tvdb_id if series else None
-
-
-def _fallback_tvmaze_series_id(name):
-    """Resolve a series id through TVMaze after TheTVDB name search failed."""
-    tvdb_id = _tvmaze_series_id(name)
+    tvdb_id = series.tvdb_id if series else None
     if tvdb_id:
         logger.debug('TheTVDB name search failed for {!r}, using TVMaze TVDB ID {}', name, tvdb_id)
+    return tvdb_id
+
+
+def _tvmaze_series_id_after_404(error, name):
+    """Return a TVMaze-resolved TVDB id only for TheTVDB 404 errors."""
+    if getattr(getattr(error, 'response', None), 'status_code', None) != 404:
+        raise error
+    tvdb_id = _tvmaze_series_id(name)
+    if not tvdb_id:
+        raise error
     return tvdb_id
 
 
@@ -497,11 +503,7 @@ def _search_series_by_name(name, language=None):
     try:
         return TVDBRequest().get('search/series', name=name, language=language)
     except requests.RequestException as e:
-        if getattr(getattr(e, 'response', None), 'status_code', None) != 404:
-            raise
-        tvdb_id = _fallback_tvmaze_series_id(name)
-        if not tvdb_id:
-            raise
+        tvdb_id = _tvmaze_series_id_after_404(e, name)
         series = TVDBRequest().get(f'series/{tvdb_id}', language=language)
         return [series] if series else []
 
@@ -511,11 +513,10 @@ def find_series_id(name, language=None):
     try:
         series = TVDBRequest().get('search/series', name=name, language=language)
     except requests.RequestException as e:
-        if getattr(getattr(e, 'response', None), 'status_code', None) == 404:
-            tvdb_id = _fallback_tvmaze_series_id(name)
-            if tvdb_id:
-                return tvdb_id
-        raise LookupError(f'Unable to get search results for {name}: {e}')
+        try:
+            return _tvmaze_series_id_after_404(e, name)
+        except requests.RequestException as fallback_error:
+            raise LookupError(f'Unable to get search results for {name}: {fallback_error}')
 
     name = name.lower()
 

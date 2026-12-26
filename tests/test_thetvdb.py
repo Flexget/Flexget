@@ -251,6 +251,20 @@ class TestTVDBNameSearchFallback:
             assert results[0].name == 'Supernatural'
         tvdb_get.assert_any_call('series/78901', language=None)
 
+    def test_search_for_series_does_not_fall_back_on_non_404(self, manager):
+        error = HTTPError(response=mock.Mock(status_code=500))
+        with (
+            mock.patch.object(TVDBRequest, 'get', side_effect=error) as tvdb_get,
+            mock.patch(
+                'flexget.components.tvmaze.api_tvmaze.APITVMaze.series_lookup'
+            ) as tvmaze_lookup,
+            Session() as session,
+            pytest.raises(LookupError),
+        ):
+            search_for_series(search_name='Supernatural', force_search=True, session=session)
+        tvdb_get.assert_called_once_with('search/series', name='Supernatural', language=None)
+        tvmaze_lookup.assert_not_called()
+
     def test_search_for_series_prefers_imdb_id_over_search_name(self, manager):
         with (
             mock.patch.object(TVDBRequest, 'get', return_value=[self._series_data()]) as tvdb_get,
