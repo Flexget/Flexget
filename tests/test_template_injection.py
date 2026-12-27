@@ -4,8 +4,8 @@ import pytest
 
 from flexget.utils.template import RenderError, render
 
-# No slashes, so it is valid as a file name
-PAYLOAD = '{{ cycler.__init__.__globals__.os.system("touch $FLEXGET_TEST_MARKER") }}'
+# Valid as a file name on all platforms, creates a directory in the working directory when executed
+PAYLOAD = "{{ cycler.__init__.__globals__.os.mkdir('marker') }}"
 
 
 class TestTemplateInjection:
@@ -42,7 +42,7 @@ class TestTemplateInjection:
     @pytest.fixture
     def config(self, tmp_path, monkeypatch):
         self.marker = tmp_path / 'marker'
-        monkeypatch.setenv('FLEXGET_TEST_MARKER', str(self.marker))
+        monkeypatch.chdir(tmp_path)
         self.src = tmp_path / f'{PAYLOAD}.mkv'
         self.src.write_text('x')
         self.dst = tmp_path / 'dst'
@@ -50,7 +50,7 @@ class TestTemplateInjection:
             self._config
             .replace('TITLE', json.dumps(PAYLOAD))
             .replace('SRC', json.dumps(str(self.src)))
-            .replace('DST', str(self.dst))
+            .replace('DST', self.dst.as_posix())
         )
 
     @pytest.mark.parametrize('task_name', ['move', 'copy', 'symlink'])
