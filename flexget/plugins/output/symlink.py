@@ -69,7 +69,8 @@ class Symlink:
                     f'Path value replacement `{linkto_path}` failed: {err.args[0]}'
                 )
             try:
-                linkto_name = entry.render(linkto_name)
+                if config.get('rename'):
+                    linkto_name = entry.render(linkto_name)
             except RenderError as err:
                 raise plugin.PluginError(
                     f'Filename value replacement `{linkto_name}` failed: {err.args[0]}'
