@@ -6,6 +6,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from loguru import logger
+from requests.auth import AuthBase
 
 from flexget.utils import requests
 from flexget.utils.requests import RequestException, TimedLimiter
@@ -13,7 +14,7 @@ from flexget.utils.requests import RequestException, TimedLimiter
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-logger = logger.bind(name='myepisodes_api')
+logger = logger.bind(name='api_myepisodes')
 
 API_DOMAIN = 'api.myepisodes.com'
 API_URL = f'https://{API_DOMAIN}/v1'
@@ -73,6 +74,25 @@ class MyEpisodesError(Exception):
         return self.status in (401, 403)
 
 
+class BearerAuth(AuthBase):
+    """Add the API key to a request as a Bearer token.
+
+    FlexGet's request logging prints the keyword arguments of every request at debug level.
+    Passing the key this way, rather than in ``headers``, keeps it out of debug logs, and
+    unlike session headers it is only sent with this client's requests.
+    """
+
+    def __init__(self, api_key: str):
+        self._api_key = api_key
+
+    def __call__(self, request):
+        request.headers['Authorization'] = f'Bearer {self._api_key}'
+        return request
+
+    def __repr__(self) -> str:
+        return '<BearerAuth: api key hidden>'
+
+
 class MyEpisodesApi:
     """Thin wrapper around the MyEpisodes v1 API.
 
@@ -81,7 +101,7 @@ class MyEpisodesApi:
     """
 
     def __init__(self, api_key: str, session: requests.Session | None = None):
-        self._api_key = api_key
+        self._auth = BearerAuth(api_key)
         self._session = session or requests.Session()
         self._session.add_domain_limiter(TimedLimiter(API_DOMAIN, REQUEST_INTERVAL), replace=False)
 
@@ -101,10 +121,12 @@ class MyEpisodesApi:
 
         :raises MyEpisodesError: On a network failure or an error status.
         """
-        headers = {'Accept': 'application/json', 'Authorization': f'Bearer {self._api_key}'}
+        headers = {'Accept': 'application/json'}
         url = f'{API_URL}{path}'
         try:
-            response = self._send(method, url, params=params, json=json, headers=headers)
+            response = self._send(
+                method, url, params=params, json=json, headers=headers, auth=self._auth
+            )
         except RequestException as e:
             raise MyEpisodesError(f'Error communicating with MyEpisodes: {e}') from e
 

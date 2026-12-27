@@ -5,9 +5,11 @@ These tests never go online. The HTTP transport of the API client is replaced by
 """
 
 import json
+from types import SimpleNamespace
 
 import pytest
 import yaml
+from loguru import logger
 
 from flexget import config_schema
 from flexget.components.myepisodes import api_myepisodes as me_api
@@ -26,6 +28,7 @@ from flexget.components.myepisodes.myepisodes import (
 from flexget.components.myepisodes.myepisodes_list import MyEpisodesList
 from flexget.entry import Entry, register_lazy_lookup
 from flexget.manager import Session
+from flexget.utils import requests
 from flexget.utils.requests import RequestException
 
 API_KEY = 'myeps_test_dummy'
@@ -67,6 +70,15 @@ CATALOGUE = [
 ]
 
 
+def applied_authorization(auth):
+    """Return the Authorization header that a requests auth object adds to a request."""
+    if auth is None:
+        return None
+    request = SimpleNamespace(headers={})
+    auth(request)
+    return request.headers.get('Authorization')
+
+
 class FakeResponse:
     """Mimics :class:`requests.Response`. A ``str`` body is sent as raw, non-JSON text."""
 
@@ -97,7 +109,7 @@ class FakeMyEpisodes:
         # (method, path prefix) -> list of FakeResponse, served before the normal behaviour
         self.overrides = {}
 
-    def send(self, method, url, params=None, json=None, headers=None):
+    def send(self, method, url, params=None, json=None, headers=None, auth=None):
         path = url.removeprefix(me_api.API_URL)
         self.calls.append({
             'method': method,
@@ -105,6 +117,7 @@ class FakeMyEpisodes:
             'params': params,
             'json': json,
             'headers': headers,
+            'authorization': applied_authorization(auth),
         })
         for (o_method, prefix), responses in self.overrides.items():
             if o_method == method and path.startswith(prefix) and responses:
@@ -252,7 +265,8 @@ class TestApi:
         gets = fake_api.calls_to('GET', '/me/shows')
         assert [c['params']['offset'] for c in gets] == [0, 1]
         for call in gets:
-            assert call['headers']['Authorization'] == f'Bearer {API_KEY}'
+            assert call['authorization'] == f'Bearer {API_KEY}'
+            assert 'Authorization' not in call['headers']
             assert API_KEY not in json.dumps(call['params'])
 
     def test_rate_limit_retries_once(self, fake_api):
@@ -319,7 +333,26 @@ class TestApi:
         ((method, url, kwargs),) = session.requests
         assert (method, url) == ('GET', 'https://api.myepisodes.com/v1/shows')
         assert kwargs['raise_status'] is False
+        assert applied_authorization(kwargs['auth']) == f'Bearer {API_KEY}'
+        assert API_KEY not in repr(kwargs)
         assert kwargs['params'] == {'search': 'Quux'}
+
+
+class TestKeyNotLogged:
+    def test_key_not_in_debug_log(self):
+        """FlexGet logs every request's arguments at debug level; the key must not be there."""
+        messages = []
+        handler_id = logger.add(messages.append, level='DEBUG', format='{message}')
+        try:
+            # The test suite blocks the network, so the request itself fails after it is logged
+            with pytest.raises(Exception, match='Online tests should use'):
+                MyEpisodesApi(API_KEY, session=requests.Session()).search_shows('Quux')
+        finally:
+            logger.remove(handler_id)
+        logged = ''.join(messages)
+        assert 'api.myepisodes.com' in logged
+        assert 'api key hidden' in logged
+        assert API_KEY not in logged
 
 
 class TestMyEpisodesList:

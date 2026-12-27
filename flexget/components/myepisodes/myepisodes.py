@@ -15,10 +15,6 @@ EXTERNAL_ID_FIELDS = (('tvdb_id', 'thetvdb'), ('tvmaze_series_id', 'tvmaze'))
 MAX_CANDIDATES_SHOWN = 10
 
 
-class MyEpisodesSkip(Exception):
-    """The entry can't be marked; the message says why."""
-
-
 class MyEpisodes:
     """Mark accepted series episodes as acquired in your myepisodes.com account.
 
@@ -80,11 +76,13 @@ class MyEpisodes:
         self._api = MyEpisodesApi(config['api_key'], session=task.requests)
         self._my_shows = None
 
+        # Marking happens after the download, so a problem here never fails the entry (that
+        # would download it again) and never aborts the task (that would skip the learn phase).
         for entry in task.accepted:
             try:
                 self._process_entry(task, entry)
-            except MyEpisodesSkip as e:
-                logger.warning(str(e))
+            except plugin.PluginWarning as warning:
+                warning.logger.warning(warning.value)
             except MyEpisodesError as e:
                 if e.is_auth_error:
                     # The same key is used for every entry, so stop here
@@ -102,22 +100,23 @@ class MyEpisodes:
     def _validate_entry(entry):
         """Check that an entry has the fields needed to mark it on MyEpisodes.
 
-        :raises MyEpisodesSkip: If a field is missing.
+        :raises plugin.PluginWarning: If a field is missing.
         """
         if any(
             entry.get(field) is None
             for field in ('series_name', 'series_season', 'series_episode')
         ):
-            raise MyEpisodesSkip(
+            raise plugin.PluginWarning(
                 f"Can't mark entry `{entry['title']}` in myepisodes without series_season, "
-                'series_episode and series_name fields'
+                'series_episode and series_name fields',
+                logger,
             )
 
     def _lookup_myepisodes_id(self, db_session, entry) -> int:
         """Find the MyEpisodes show id for the entry.
 
         :return: The show id.
-        :raises MyEpisodesSkip: If the show can't be found, or is not followed.
+        :raises plugin.PluginWarning: If the show can't be found, or is not followed.
         """
         # An id set on the entry (by the user, or by myepisodes_list) always wins
         if entry.get('myepisodes_id', eval_lazy=False) is not None:
@@ -131,9 +130,10 @@ class MyEpisodes:
         if myepisodes_id is None:
             myepisodes_id = self._search_catalogue(entry)
             if myepisodes_id not in self._followed_shows():
-                raise MyEpisodesSkip(
+                raise plugin.PluginWarning(
                     f'`{entry["series_name"]}` (myepisodes id {myepisodes_id}) is not in your '
-                    'MyEpisodes show list. Follow it on myepisodes.com to have its episodes marked.'
+                    'MyEpisodes show list. Follow it on myepisodes.com to have its episodes marked.',
+                    logger,
                 )
 
         self._save_id(db_session, entry['series_name'], myepisodes_id)
@@ -147,8 +147,9 @@ class MyEpisodes:
         except (TypeError, ValueError):
             myepisodes_id = 0
         if isinstance(value, bool) or myepisodes_id <= 0:
-            raise MyEpisodesSkip(
-                f'Invalid myepisodes_id `{value}` for `{entry["title"]}`, it must be a positive number'
+            raise plugin.PluginWarning(
+                f'Invalid myepisodes_id `{value}` for `{entry["title"]}`, it must be a positive number',
+                logger,
             )
         return myepisodes_id
 
@@ -199,7 +200,7 @@ class MyEpisodes:
     def _search_catalogue(self, entry) -> int:
         """Search the MyEpisodes catalogue for the entry's show.
 
-        :raises MyEpisodesSkip: If there is no single match.
+        :raises plugin.PluginWarning: If there is no single match.
         """
         candidates = {}
         for show in self._api.search_shows(entry['series_name']):
@@ -211,17 +212,19 @@ class MyEpisodes:
             return myepisodes_id
 
         if not candidates:
-            raise MyEpisodesSkip(
+            raise plugin.PluginWarning(
                 f'No show named `{entry["series_name"]}` found on MyEpisodes. '
-                'Set `myepisodes_id` on the entry to mark it.'
+                'Set `myepisodes_id` on the entry to mark it.',
+                logger,
             )
         listed = ', '.join(
             f'{show.get("showname")} ({showid})'
             for showid, show in list(candidates.items())[:MAX_CANDIDATES_SHOWN]
         )
-        raise MyEpisodesSkip(
+        raise plugin.PluginWarning(
             f'Could not tell which MyEpisodes show is `{entry["series_name"]}`. '
-            f'Set `myepisodes_id` on the entry to one of: {listed}'
+            f'Set `myepisodes_id` on the entry to one of: {listed}',
+            logger,
         )
 
     def _mark_episode_acquired(self, task, entry):
