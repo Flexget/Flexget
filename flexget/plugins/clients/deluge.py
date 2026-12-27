@@ -48,13 +48,15 @@ class DelugePlugin:
                 'specify an username and password from your Deluge auth file.'
             )
 
-        return DelugeRPCClient(
+        client = DelugeRPCClient(
             config['host'],
             config['port'],
             config['username'],
             config['password'],
             decode_utf8=True,
         )
+        client._detect_deluge_version = lambda: setattr(client, 'deluge_version', 2)
+        return client
 
     def prepare_config(self, config):
         config.setdefault('host', 'localhost')
