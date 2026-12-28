@@ -1,4 +1,3 @@
-import os
 import re
 from http import HTTPStatus
 
@@ -14,8 +13,8 @@ plugin_name = 'wxpusher'
 class WxPusherNotifier:
     """Send a plain text notification using a WxPusher Simple Push Token (SPT).
 
-    Set one token in the FlexGet process environment. Use the variable name
-    in the task configuration, so the token stays out of the rendered config.
+    Set `spt` to one token. The example uses FlexGet's variables plugin
+    with `variables: secrets.yml` at the top level and `wxpusher_spt` in that file.
     Both title and message are sent to WxPusher. Use fixed text to omit task details.
 
     Example::
@@ -26,13 +25,13 @@ class WxPusherNotifier:
             message: A task stopped. Check FlexGet for details.
             via:
               - wxpusher:
-                  spt_env: FLEXGET_WXPUSHER_SPT
+                  spt: '{? wxpusher_spt ?}'
     """
 
     schema = {
         'type': 'object',
-        'properties': {'spt_env': {'type': 'string', 'pattern': '^[A-Za-z_][A-Za-z0-9_]*$'}},
-        'required': ['spt_env'],
+        'properties': {'spt': {'type': 'string'}},
+        'required': ['spt'],
         'additionalProperties': False,
     }
 
@@ -45,9 +44,9 @@ class WxPusherNotifier:
         )
 
     def notify(self, title, message, config):
-        token = os.getenv(config['spt_env'], '').strip()
-        if not re.fullmatch(r'SPT_[A-Za-z0-9_-]+', token):
-            raise PluginWarning('Set one WxPusher SPT in the configured environment variable')
+        token = config['spt']
+        if not isinstance(token, str) or not re.fullmatch(r'SPT_[A-Za-z0-9_-]+', token):
+            raise PluginWarning('Set spt to one WxPusher SPT')
 
         # Entry notifications can use the same entry title for both fields.
         parts = [title, message] if title != message else [message]

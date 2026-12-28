@@ -7,12 +7,11 @@ from jsonschema import Draft202012Validator
 from flexget.components.notify.notifiers.wxpusher import WxPusherNotifier
 from flexget.plugin import PluginWarning
 
-CONFIG = {'spt_env': 'FLEXGET_WXPUSHER_SPT'}
+CONFIG = {'spt': 'SPT_example'}
 
 
 @pytest.fixture
 def post(monkeypatch):
-    monkeypatch.setenv(CONFIG['spt_env'], 'SPT_example')
     post = Mock()
     post.return_value.status_code = 200
     post.return_value.json.return_value = {'code': 1000, 'data': [{'code': 1000}]}
@@ -23,7 +22,7 @@ def post(monkeypatch):
 def test_config():
     validator = Draft202012Validator(WxPusherNotifier.schema)
     validator.validate(CONFIG)
-    for invalid in ({}, {'spt_env': ''}, {'spt_env': 'a,b'}, {**CONFIG, 'url': 'other'}):
+    for invalid in ({}, {'spt': 123}, {'spt_env': 'TOKEN'}, {**CONFIG, 'url': 'other'}):
         assert not validator.is_valid(invalid)
 
 
@@ -46,14 +45,12 @@ def test_notification(post, title, message, content):
     )
 
 
-@pytest.mark.parametrize('value', [None, 'SPT_', 'other', 'SPT_a,SPT_b'])
-def test_bad_token(post, monkeypatch, value):
-    if value is None:
-        monkeypatch.delenv(CONFIG['spt_env'])
-    else:
-        monkeypatch.setenv(CONFIG['spt_env'], value)
-    with pytest.raises(PluginWarning, match='one WxPusher SPT'):
-        WxPusherNotifier().notify('title', 'message', CONFIG)
+@pytest.mark.parametrize('value', [None, '', 'SPT_', 'other', 'SPT_a,SPT_b', '{? wxpusher_spt ?}'])
+def test_bad_token(post, value):
+    with pytest.raises(PluginWarning, match='one WxPusher SPT') as exc:
+        WxPusherNotifier().notify('title', 'message', {'spt': value})
+    if value:
+        assert value not in str(exc.value)
     post.assert_not_called()
 
 
