@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from flexget.utils.bittorrent import Torrent
+from flexget.utils.bittorrent import Torrent, bencode
 
 
 class TestInfoHash:
@@ -43,6 +43,42 @@ class TestInfoHash:
         assert (
             task.all_entries[2]['torrent_info_hash'] == 'B45BFCCFCD5301E94AF8500B1A1863415346A91A'
         )
+
+
+class TestFileNameEncoding:
+    config = """
+        tasks:
+          test:
+            mock:
+              - {title: test, file: '__tmp__/test.torrent'}
+            accept_all: yes
+    """
+
+    @staticmethod
+    def torrent(path, **extra):
+        info = {
+            'files': [{'length': 1, 'path': path}],
+            'name': 'test',
+            'piece length': 16384,
+            'pieces': b'\xff' * 20,
+        }
+        return bencode({'announce': 'http://localhost/', 'info': info, **extra})
+
+    @pytest.mark.parametrize(
+        ('path', 'extra', 'expected'),
+        [
+            (['Sub', 'Été'.encode('cp1252'), 'a.txt'], {}, 'Sub/Été/a.txt'),
+            (['Été'.encode('cp1252'), 'Été.txt'.encode('cp1252')], {}, 'Été/Été.txt'),
+            (['字幕'.encode('gbk'), 'a.txt'], {'encoding': 'GBK'}, '字幕/a.txt'),
+            (['字幕', 'Été.txt'.encode('cp1252')], {}, '字幕/Été.txt'),
+            ([b'a\x81', b'b\x81.txt'], {}, 'a_/b_.txt'),
+            ([b'a\xc9', 'a.txt'], {'encoding': 'nonsense'}, 'a_/a.txt'),
+        ],
+    )
+    def test_directory_name_not_utf8(self, execute_task, tmp_path, path, extra, expected):
+        tmp_path.joinpath('test.torrent').write_bytes(self.torrent(path, **extra))
+        task = execute_task('test')
+        assert task.accepted[0]['content_files'] == [expected]
 
 
 class TestSeenInfoHash:
