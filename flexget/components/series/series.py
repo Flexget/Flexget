@@ -714,8 +714,10 @@ class FilterSeries(FilterSeriesBase):
             is_special = entity.identified_by == 'special' or (
                 entity.identified_by == 'ep' and entity.season == 0
             )
-            if entity.series.begin and entity < entity.series.begin and not (
-                is_special and config.get('specials', True)
+            if (
+                entity.series.begin
+                and entity < entity.series.begin
+                and not (is_special and config.get('specials', True))
             ):
                 for entry in entries:
                     entry.reject(

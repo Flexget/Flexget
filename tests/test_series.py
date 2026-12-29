@@ -1522,9 +1522,9 @@ class TestBegin:
 
     def test_special_before_begin(self, execute_task):
         task = execute_task('special_begin_test')
-        assert task.find_entry('accepted', title='Ludwig 2024 S00E01-Christmas Special 1080p WEB-DL'), (
-            'A special should be accepted even when it is numbered before the begin episode'
-        )
+        assert task.find_entry(
+            'accepted', title='Ludwig 2024 S00E01-Christmas Special 1080p WEB-DL'
+        ), 'A special should be accepted even when it is numbered before the begin episode'
         assert task.find_entry('rejected', title='Ludwig 2024 S02E01 1080p WEB-DL'), (
             'A regular episode before begin should still be rejected'
         )
