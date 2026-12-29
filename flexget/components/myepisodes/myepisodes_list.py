@@ -5,9 +5,16 @@ from loguru import logger
 from flexget import plugin
 from flexget.entry import Entry
 from flexget.event import event
+from flexget.task import TaskAbort
 from flexget.utils.cached_input import cached
 
-from .api_myepisodes import SITE_URL, MyEpisodesApi, MyEpisodesError, build_schema
+from .api_myepisodes import (
+    SITE_URL,
+    MyEpisodesApi,
+    MyEpisodesError,
+    build_schema,
+    raise_unexpected_errors,
+)
 
 logger = logger.bind(name='myepisodes_list')
 
@@ -18,13 +25,18 @@ YEAR_SUFFIX = re.compile(r'\s+\(\d{4}\)$')
 class MyEpisodesList:
     """Create an entry for each show in your myepisodes.com show list.
 
-    Uses the official MyEpisodes API. Create an API key at https://www.myepisodes.com/api-keys/
-    (the ``read`` scope is enough).
+    Uses the official MyEpisodes API. Create an API key at https://www.myepisodes.com/api-keys/.
+    The ``read`` scope is enough, and a read-only key can't change your account if it leaks.
+
+    Keep the key out of the config with the ``variables`` plugin: put it in a separate file
+    (``myepisodes: {api_key: myeps_...}``) that only you can read, e.g. ``chmod 600``.
 
     Example::
 
+        variables: secrets.yml
+
         myepisodes_list:
-          api_key: myeps_...
+          api_key: '{? myepisodes.api_key ?}'
           strip_dates: yes      # remove a trailing year, e.g. "Show (2005)" -> "Show"
           include_ignored: yes  # also list the shows you have dismissed
 
@@ -49,7 +61,15 @@ class MyEpisodesList:
                 if not show.get('showid') or not show.get('showname'):
                     logger.debug('Skipping MyEpisodes show without an id or name: {}', show)
                     continue
-                entries.append(self._make_entry(show, config['strip_dates']))
+                try:
+                    entries.append(self._make_entry(show, config['strip_dates']))
+                except TaskAbort:
+                    raise
+                except Exception:
+                    # Unexpected data for one show: skip it and still list the others
+                    logger.exception('Skipping MyEpisodes show that could not be read: {}', show)
+                    if raise_unexpected_errors(task):
+                        raise
         except MyEpisodesError as e:
             raise plugin.PluginError(str(e), logger)
 

@@ -2,8 +2,9 @@ from loguru import logger
 
 from flexget import plugin
 from flexget.event import event
+from flexget.task import TaskAbort
 
-from .api_myepisodes import MyEpisodesApi, MyEpisodesError, build_schema
+from .api_myepisodes import MyEpisodesApi, MyEpisodesError, build_schema, raise_unexpected_errors
 from .db import MyEpisodesInfo
 
 logger = logger.bind(name='myepisodes')
@@ -21,6 +22,10 @@ class MyEpisodes:
     Uses the official MyEpisodes API. Create an API key with the ``write`` scope at
     https://www.myepisodes.com/api-keys/.
 
+    Keep the key out of the config with the ``variables`` plugin, as in the examples below: put
+    it in a separate file (``myepisodes: {api_key: myeps_...}``) that only you can read, e.g.
+    ``chmod 600``.
+
     Only shows you follow on MyEpisodes are marked. The show is found, in this order, by:
 
     1. a ``myepisodes_id`` field on the entry. It is used as given, without any lookup.
@@ -35,9 +40,9 @@ class MyEpisodes:
     spelling as the series name, or set ``myepisodes_id``. Some shows have several versions
     with the same name on MyEpisodes; those always need ``myepisodes_id``.
 
-    The plugin never runs a lookup itself. Ids are used only if they are already on the entry.
-
     Example::
+
+        variables: secrets.yml
 
         tasks:
           tvshows:
@@ -45,7 +50,7 @@ class MyEpisodes:
               - human target
               - chuck
             myepisodes:
-              api_key: myeps_...
+              api_key: '{? myepisodes.api_key ?}'
 
     If a show isn't matched, set its MyEpisodes id with the ``set`` plugin. The id is the
     number in the show's URL on myepisodes.com, e.g. ``/epsbyshow/5111/...``::
@@ -58,7 +63,7 @@ class MyEpisodes:
                     myepisodes_id: 5111
               - chuck
             myepisodes:
-              api_key: myeps_...
+              api_key: '{? myepisodes.api_key ?}'
     """
 
     schema = build_schema()
@@ -66,6 +71,8 @@ class MyEpisodes:
     def __init__(self):
         self._api = None
         self._my_shows = None
+        # Why each series name could not be matched in this run, so it is searched only once
+        self._unmatched = {}
 
     @plugin.priority(plugin.PRIORITY_LAST)
     def on_task_output(self, task, config):
@@ -75,6 +82,8 @@ class MyEpisodes:
 
         self._api = MyEpisodesApi(config['api_key'], session=task.requests)
         self._my_shows = None
+        self._unmatched = {}
+        warned = set()
 
         # Marking happens after the download, so a problem here never fails the entry (that
         # would download it again) and never aborts the task (that would skip the learn phase).
@@ -82,13 +91,26 @@ class MyEpisodes:
             try:
                 self._process_entry(task, entry)
             except plugin.PluginWarning as warning:
-                warning.logger.warning(warning.value)
+                # Episodes of the same show fail for the same reason: say it once per run
+                if warning.value in warned:
+                    logger.debug('Skipping `{}`: {}', entry['title'], warning.value)
+                else:
+                    warned.add(warning.value)
+                    warning.logger.warning(warning.value)
             except MyEpisodesError as e:
                 if e.is_auth_error:
                     # The same key is used for every entry, so stop here
                     logger.error(str(e))
                     return
                 logger.warning('Could not mark `{}` as acquired: {}', entry['title'], e)
+            except TaskAbort:
+                raise
+            except Exception:
+                # Anything else is a bug or unexpected API data: log it and go on to the next
+                # entry rather than let it abort the task
+                logger.exception('Could not mark `{}` as acquired', entry['title'])
+                if raise_unexpected_errors(task):
+                    raise
 
     def _process_entry(self, task, entry):
         self._validate_entry(entry)
@@ -126,15 +148,14 @@ class MyEpisodes:
         if myepisodes_id:
             return myepisodes_id
 
-        myepisodes_id = self._match_followed_show(entry)
-        if myepisodes_id is None:
-            myepisodes_id = self._search_catalogue(entry)
-            if myepisodes_id not in self._followed_shows():
-                raise plugin.PluginWarning(
-                    f'`{entry["series_name"]}` (myepisodes id {myepisodes_id}) is not in your '
-                    'MyEpisodes show list. Follow it on myepisodes.com to have its episodes marked.',
-                    logger,
-                )
+        name_key = entry['series_name'].lower()
+        if name_key in self._unmatched:
+            raise plugin.PluginWarning(self._unmatched[name_key], logger)
+        try:
+            myepisodes_id = self._match_by_name(entry)
+        except plugin.PluginWarning as warning:
+            self._unmatched[name_key] = warning.value
+            raise
 
         self._save_id(db_session, entry['series_name'], myepisodes_id)
         return myepisodes_id
@@ -192,6 +213,23 @@ class MyEpisodes:
                 if show.get('showid')
             }
         return self._my_shows
+
+    def _match_by_name(self, entry) -> int:
+        """Find the entry's show among the followed shows, then in the catalogue.
+
+        :raises plugin.PluginWarning: If the show can't be found, or is not followed.
+        """
+        myepisodes_id = self._match_followed_show(entry)
+        if myepisodes_id is not None:
+            return myepisodes_id
+        myepisodes_id = self._search_catalogue(entry)
+        if myepisodes_id not in self._followed_shows():
+            raise plugin.PluginWarning(
+                f'`{entry["series_name"]}` (myepisodes id {myepisodes_id}) is not in your '
+                'MyEpisodes show list. Follow it on myepisodes.com to have its episodes marked.',
+                logger,
+            )
+        return myepisodes_id
 
     def _match_followed_show(self, entry) -> int | None:
         """Find a single followed show with the same name as the entry."""
