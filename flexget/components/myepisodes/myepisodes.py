@@ -40,6 +40,11 @@ class MyEpisodes:
     spelling as the series name, or set ``myepisodes_id``. Some shows have several versions
     with the same name on MyEpisodes; those always need ``myepisodes_id``.
 
+    Earlier versions of this plugin looked up the TVDB series name and searched MyEpisodes
+    using that. The plugin now uses the entry's ``series_name``, so a show
+    that was found through its' TVDB name may now need its' ``myepisodes_id`` explicitly configured
+    using the set plugin.
+
     Example::
 
         variables: secrets.yml
