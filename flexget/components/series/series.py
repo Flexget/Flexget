@@ -799,6 +799,7 @@ class FilterSeries(FilterSeriesBase):
                     entity,
                     entries,
                     threshold=ep_threshold,
+                    allow_specials=config.get('specials', True),
                 ):
                     continue
 
@@ -916,7 +917,7 @@ class FilterSeries(FilterSeriesBase):
             logger.debug('no quality meets requirements')
         return result
 
-    def process_entity_tracking(self, entity, entries, threshold):
+    def process_entity_tracking(self, entity, entries, threshold, allow_specials=True):
         """Rejects all entity that are too old or new, return True when this happens.
 
         :param entity: Entity model
@@ -967,6 +968,9 @@ class FilterSeries(FilterSeriesBase):
                 )
             return True
 
+        is_special = entity.identified_by == 'special' or (
+            entity.identified_by == 'ep' and entity.season == 0
+        )
         if (
             latest.identified_by == entity.identified_by
             and latest.identified_by
@@ -975,6 +979,7 @@ class FilterSeries(FilterSeriesBase):
                 'auto',
             ]
             and entity < begin
+            and not (is_special and allow_specials)
         ):
             logger.debug(
                 'episode {} before begin {}! rejecting all occurrences',
