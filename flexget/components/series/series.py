@@ -708,8 +708,15 @@ class FilterSeries(FilterSeriesBase):
                     )
                 continue
 
-            # reject entity that have been marked as watched in config file
-            if entity.series.begin and entity < entity.series.begin:
+            # reject entity that have been marked as watched in config file.
+            # A special (including a season 0 episode such as S00E01) is released
+            # on its own schedule, so it is not "before" begin when specials are on (#5381).
+            is_special = entity.identified_by == 'special' or (
+                entity.identified_by == 'ep' and entity.season == 0
+            )
+            if entity.series.begin and entity < entity.series.begin and not (
+                is_special and config.get('specials', True)
+            ):
                 for entry in entries:
                     entry.reject(
                         f'Entity `{entity.identifier}` is before begin value of `{entity.series.begin.identifier}`'
