@@ -1,0 +1,166 @@
+interactions:
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/me/shows?ignored=all&limit=200&offset=0
+    response:
+      body:
+        string: '{"data":[{"showid":463,"showname":"Battlestar Galactica (1978)","url":"/Battlestar_Galactica_1978","status":{"id":3,"name":"Ended"},"episodes":24,"ignored":true},{"showid":27584,"showname":"Dark
+          Matter (2024)","url":"","status":{"id":3,"name":"Ended"},"episodes":19,"ignored":false},{"showid":112,"showname":"Firefly","url":"/Firefly","status":{"id":3,"name":"Ended"},"episodes":14,"ignored":false},{"showid":834,"showname":"The
+          Office (US)","url":"/The_Office","status":{"id":3,"name":"Ended"},"episodes":202,"ignored":false},{"showid":10,"showname":"The
+          Simpsons","url":"/The_Simpsons","status":{"id":1,"name":"Running"},"episodes":816,"ignored":false}],"meta":{"limit":200,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6f36f30ada6-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:15 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3A8vTeIizhsfxoYvz4KCuCYd75AtqQvnmHQU9jaacmzyaRbEHx17p01nZkH8jb99CQhxXan4SaMqhZZIl0vhXqDXMxaxdmcKaeLnie47nfjIlIZS%2FrAr%2BdjdIE%2FkbzJcXqCNxfdJg%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '9'
+        x-ratelimit-reset:
+          - '1798558816'
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/shows?search=Battlestar+Galactica
+    response:
+      body:
+        string: '{"data":[{"showid":59,"showname":"Battlestar Galactica","url":"/Battlestar_Galactica","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":16,"name":"Syfy"},"runtime":60,"airtime":"22:00:00","timezone":"America/New_York","episodes":73,"external":{"tvmaze":166,"tvrage":2730,"thetvdb":73545}},{"showid":463,"showname":"Battlestar
+          Galactica (1978)","url":"/Battlestar_Galactica_1978","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":3,"name":"ABC"},"runtime":60,"airtime":"20:00:00","timezone":"America/New_York","episodes":24,"external":{"tvmaze":1059,"tvrage":2729,"thetvdb":71173}},{"showid":7385,"showname":"Battlestar
+          Galactica: Blood & Chrome","url":"/Battlestar_Galactica-Blood_And_Chrome","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":16,"name":"Syfy"},"runtime":10,"airtime":"20:00:00","timezone":"America/New_York","episodes":10,"external":{"tvmaze":870,"tvrage":26832,"thetvdb":204781}},{"showid":20635,"showname":"Battlestar
+          Galactica: Razor Flashbacks","url":"/shows/blankshow20635","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":null,"runtime":3,"airtime":"21:00:00","timezone":"America/New_York","episodes":7,"external":{"tvmaze":26696,"tvrage":null,"thetvdb":null}},{"showid":20636,"showname":"Battlestar
+          Galactica: The Face of the Enemy","url":"/shows/blankshow20636","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":null,"runtime":3,"airtime":"21:00:00","timezone":"America/New_York","episodes":10,"external":{"tvmaze":26697,"tvrage":null,"thetvdb":null}},{"showid":20634,"showname":"Battlestar
+          Galactica: The Resistance","url":"/shows/blankshow20634","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":null,"runtime":3,"airtime":"21:00:00","timezone":"America/New_York","episodes":10,"external":{"tvmaze":26692,"tvrage":null,"thetvdb":null}}],"meta":{"limit":1000,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6f6be676b0f-MIA
+        Cache-Control:
+          - public, max-age=300
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:15 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AW7SiKHDTwHrztNPc0sDj6FBIcGqldOzkNLPrTPOJhe0sUBKNCuSkoUJQq3sVqai8NNV1hJp0FG%2BOBHxri%2F4gNe%2FFoPxvMBRimWiRxljxq2GtDVo%2Fu36HFo6iSvo2CTqfbi4QqwY%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/shows?search=Aoeu+Htns
+    response:
+      body:
+        string: '{"data":[],"meta":{"limit":1000,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6f9df6d35b7-MIA
+        Cache-Control:
+          - public, max-age=300
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:16 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AkQWp6pLk58S2Ipn7aTWdxB3gcKLksCYcXjVEzGBrVmpzuSqO0JA2kkJh3oTIkvOv%2FnZIgAp86Z5te1mmlfJKvS3CQSWmTfbtOfKrPlukeFVdg1ielzCltTCVxb0Gp8CesYR4Oks%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+      status:
+        code: 200
+        message: OK
+version: 1

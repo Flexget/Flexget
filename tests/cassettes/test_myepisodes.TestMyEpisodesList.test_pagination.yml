@@ -1,0 +1,115 @@
+interactions:
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/me/shows?ignored=0&limit=3&offset=0
+    response:
+      body:
+        string: '{"data":[{"showid":27584,"showname":"Dark Matter (2024)","url":"","status":{"id":3,"name":"Ended"},"episodes":19,"ignored":false},{"showid":112,"showname":"Firefly","url":"/Firefly","status":{"id":3,"name":"Ended"},"episodes":14,"ignored":false},{"showid":834,"showname":"The
+          Office (US)","url":"/The_Office","status":{"id":3,"name":"Ended"},"episodes":202,"ignored":false}],"meta":{"limit":3,"offset":0,"has_more":true}}'
+      headers:
+        CF-RAY:
+          - a719e6c9bc09ccab-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:09 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AgJHdqxRYSc0UFrhiePveLP%2FLIJlI6UDSBqW%2FdW4GJQJRrVYdUcJEOd4Jhwwgofzn4KEgP%2BFMQvIQsqCpC3xYYhaFnISv1k%2Bkk9TowAUzok4pNVrdrdR%2Fud4ZZXSd1bj%2BEX8p9nk%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '8'
+        x-ratelimit-reset:
+          - '1798558810'
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/me/shows?ignored=0&limit=3&offset=3
+    response:
+      body:
+        string: '{"data":[{"showid":10,"showname":"The Simpsons","url":"/The_Simpsons","status":{"id":1,"name":"Running"},"episodes":816,"ignored":false}],"meta":{"limit":3,"offset":3,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6cdbf27087c-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:09 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3A6eqBCdLdnVkr%2B8Gm77wh0pqhUxhn8Zdukk4MxHT4fIuVgTm2YBkFK0s6kPSQl98SCuRee7pj61t8zyhYnFv1gLcVGBUgYEagOEp2ftcqX4x4d94an7D9HEll4EWju3Vu%2BYPgYQ4%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '8'
+        x-ratelimit-reset:
+          - '1798558810'
+      status:
+        code: 200
+        message: OK
+version: 1

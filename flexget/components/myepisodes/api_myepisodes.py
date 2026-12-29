@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from loguru import logger
 from requests.auth import AuthBase
@@ -121,10 +121,6 @@ class MyEpisodesApi:
         self._session = session or requests.Session()
         self._session.add_domain_limiter(TimedLimiter(API_DOMAIN, REQUEST_INTERVAL), replace=False)
 
-    def _send(self, method: str, url: str, **kwargs) -> Any:
-        """Send one HTTP request. Kept separate so tests can replace the transport."""
-        return self._session.request(method, url, raise_status=False, **kwargs)
-
     def _request(
         self,
         method: str,
@@ -140,8 +136,14 @@ class MyEpisodesApi:
         headers = {'Accept': 'application/json'}
         url = f'{API_URL}{path}'
         try:
-            response = self._send(
-                method, url, params=params, json=json, headers=headers, auth=self._auth
+            response = self._session.request(
+                method,
+                url,
+                params=params,
+                json=json,
+                headers=headers,
+                auth=self._auth,
+                raise_status=False,
             )
         except RequestException as e:
             raise MyEpisodesError(f'Error communicating with MyEpisodes: {e}') from e

@@ -1,0 +1,179 @@
+interactions:
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/me/shows?ignored=all&limit=200&offset=0
+    response:
+      body:
+        string: '{"data":[{"showid":463,"showname":"Battlestar Galactica (1978)","url":"/Battlestar_Galactica_1978","status":{"id":3,"name":"Ended"},"episodes":24,"ignored":true},{"showid":27584,"showname":"Dark
+          Matter (2024)","url":"","status":{"id":3,"name":"Ended"},"episodes":19,"ignored":false},{"showid":112,"showname":"Firefly","url":"/Firefly","status":{"id":3,"name":"Ended"},"episodes":14,"ignored":false},{"showid":834,"showname":"The
+          Office (US)","url":"/The_Office","status":{"id":3,"name":"Ended"},"episodes":202,"ignored":false},{"showid":10,"showname":"The
+          Simpsons","url":"/The_Simpsons","status":{"id":1,"name":"Running"},"episodes":816,"ignored":false}],"meta":{"limit":200,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e7000fe19341-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:17 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3ArTTQlo%2FtEATRRf9QMtScNTxuFcLl2j4e83XdjK3N3eLLZX7MJsqONONJHGX0%2FctxVy%2FE6XjCxHTLeDPdmZArl2by%2B7d5x74qfCLta33K%2Bz8OzSYIPBaPWdyQH5Pf682trUo4rks%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '8'
+        x-ratelimit-reset:
+          - '1798558818'
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: '{"acquired": true}'
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        Content-Length:
+          - '18'
+        Content-Type:
+          - application/json
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: PUT
+      uri: https://api.myepisodes.com/v1/me/episodes/10/99/99
+    response:
+      body:
+        string: '{"error":{"code":"not_found","message":"No such episode."}}'
+      headers:
+        CF-RAY:
+          - a719e70328432613-MIA
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:17 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3Api3co2Zi49nJvcUrjI4%2BSnA97twd5daVbDBFYthn8iN22zxMjR9qhCHaJ6rwwAsJzXwX4m3k5UT61gbR6KtQKhi%2FmxbfpUgsf%2FRgi8gPtDNRPy0IZjrOjYh4CP76D4A0WldSA0Q%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '8'
+        x-ratelimit-reset:
+          - '1798558819'
+      status:
+        code: 404
+        message: Not Found
+  - request:
+      body: '{"acquired": true}'
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        Content-Length:
+          - '18'
+        Content-Type:
+          - application/json
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: PUT
+      uri: https://api.myepisodes.com/v1/me/episodes/10/1/3
+    response:
+      body:
+        string: '{"showid":10,"season":1,"episode":3,"acquired":true,"watched":false}'
+      headers:
+        CF-RAY:
+          - a719e706490b742d-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:18 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3Ar3MPXXgmEpsNrRkCLrI%2FCyLW2JFfozA%2BvL%2FGa0BArC6GBcXz6wxFgctWL15RRAE%2ByX10%2FLA%2FxtSOpaxiXwehdxrDx%2BzHWezc1MVmQDtbjQBYLwBZMfUWihX7HOur8%2FtWe4N1wO4%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '7'
+        x-ratelimit-reset:
+          - '1798558819'
+      status:
+        code: 200
+        message: OK
+version: 1
