@@ -348,10 +348,6 @@ class ParserGuessit:
                 if season is not None:
                     identifier_type = 'ep'
                     identifier = (season, episode)
-                    # Season 0 is a special (S00E01). Keep it eligible for the
-                    # special check below when specials are wanted (#5381).
-                    if season == 0:
-                        special = True
             elif season is not None and not special:
                 season_pack = True
                 episodes = 1
@@ -368,13 +364,9 @@ class ParserGuessit:
         if not identifier_type and identified_by in ['sequence', 'auto'] and episode is not None:
             identifier_type = 'sequence'
             identifier = episode
-        # Season 0 (S00E01) is a special even when an episode number was found,
-        # so it is not rejected as being before `begin` (#5381).
-        if (
-            not identifier_type
-            or guessit_options.get('prefer_specials')
-            or (special and season == 0)
-        ) and (special or guessit_options.get('assume_special')):
+        if (not identifier_type or guessit_options.get('prefer_specials')) and (
+            special or guessit_options.get('assume_special')
+        ):
             identifier_type = 'special'
             identifier = guess_result.get('episode_title', 'special')
         if not identifier_type:

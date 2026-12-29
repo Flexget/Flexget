@@ -364,11 +364,7 @@ class SeriesParser(TitleParser):
                 self.id = (self.season, self.episode)
                 self.id_type = 'ep'
                 self.valid = True
-                # Season 0 is how a special is numbered (S00E01). Keep looking
-                # so the special check below can claim it (#5381).
-                if self.season == 0:
-                    self.special = True
-                if not (self.special and (self.prefer_specials or self.season == 0)):
+                if not (self.special and self.prefer_specials):
                     return
             else:
                 season_pack_match = self.parse_season_packs(data_stripped)
