@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts.update_changelog import update_changelog
+from scripts.update_changelog import MDChangeSet, update_changelog
 
 
 @pytest.mark.parametrize(
@@ -26,4 +26,29 @@ def test_update_changelog(tmp_path, n):
     assert filecmp.cmp(
         'ChangeLog.md',
         Path(__file__).parent / 'update_changelog' / f'test_{n}' / 'new_ChangeLog.md',
+    )
+
+
+def test_new_entries_join_existing_section():
+    lines = [
+        '## 1.0.0.dev (unreleased)\n',
+        '\n',
+        '### Fixed\n',
+        '\n',
+        '- one\n',
+        '\n',
+        '### Fixed\n',
+        '\n',
+        '- two\n',
+        '\n',
+    ]
+    changes = MDChangeSet.from_md_lines(lines)
+    changes.parse_message('[fix] three')
+    changes.parse_message('[fix] four')
+    changes.parse_message('[add] five')
+    changes.parse_message('[add] six')
+    assert ''.join(changes.to_md_lines()) == (
+        '## 1.0.0.dev (unreleased)\n\n'
+        '### Fixed\n\n- four\n- three\n- one\n- two\n\n'
+        '### Added\n\n- six\n- five\n'
     )

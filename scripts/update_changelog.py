@@ -45,9 +45,10 @@ class MDChangeSet:
             instance.version_header = version_header
         instance.post_header, section, tail = isplit('### ', tail)
         while section:
-            instance.sections[section], new_section, tail = isplit('### ', tail)
-            while instance.sections[section] and instance.sections[section][-1] == '\n':
-                instance.sections[section].pop()
+            body, new_section, tail = isplit('### ', tail)
+            # Merge repeated headings, so that no entries are lost
+            items = (''.join(body).strip('\n') + '\n').splitlines(keepends=True)
+            instance.sections.setdefault(section, []).extend(items)
             section = new_section
         return instance
 
@@ -62,8 +63,8 @@ class MDChangeSet:
             item = re.sub(
                 r'#(\d{3,4})', r'[#\1](https://github.com/Flexget/Flexget/issues/\1)', item
             )
-            item = f'- {item}'
-            self.sections.setdefault(cat, ['\n']).insert(0, item)
+            item = f'- {item}\n'
+            self.sections.setdefault(cat, []).insert(0, item)
         return found
 
     def change_items(self, message: str):
@@ -79,7 +80,7 @@ class MDChangeSet:
         """Return an official category for `cat` tag text."""
         for cat_item in self.CATEGORIES:
             if cat.lower() in cat_item[1]:
-                return f'### {cat_item[0]}\n\n'
+                return f'### {cat_item[0]}\n'
         return None
 
     def to_md_lines(self) -> Generator[str, None, None]:
@@ -93,6 +94,7 @@ class MDChangeSet:
                 yield '\n'
             is_first = False
             yield section
+            yield '\n'
             yield from items
         yield from self.footer
 
