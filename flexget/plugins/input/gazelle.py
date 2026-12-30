@@ -440,7 +440,7 @@ class InputRedacted(InputGazelleMusic):
     def __init__(self):
         """Set up custom base_url and parameters."""
         super().__init__()
-        self.base_url = 'https://redacted.ch'
+        self.base_url = 'https://redacted.sh'
 
         self.params['encoding'].remove('q8.x (VBR)')
         self.params['format'].remove('Ogg Vorbis')

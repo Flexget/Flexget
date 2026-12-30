@@ -76,9 +76,9 @@ class Site1337x:
     @plugin.internet(logger)
     def search(self, task, entry, config):
         """Search for entries on 1337x."""
-        url = config.get('url').rstrip('/')
         if not isinstance(config, dict):
             config = {}
+        url = config.get('url', URL).rstrip('/') + '/'
 
         order_by = ''
         sort_order = ''
@@ -104,7 +104,7 @@ class Site1337x:
 
             soup = get_soup(page.content)
             if soup.find('div', attrs={'class': 'table-list-wrap'}) is not None:
-                for link in soup.find('div', attrs={'class': 'table-list-wrap'}).findAll(
+                for link in soup.find('div', attrs={'class': 'table-list-wrap'}).find_all(
                     'a', href=re.compile('^/torrent/')
                 ):
                     li = link.parent.parent

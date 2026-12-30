@@ -54,7 +54,7 @@ CATEGORIES = {
     'appsmac': 'filter_cat[23]',
     'appslinux': 'filter_cat[24]',
     'appsmobile': 'filter_cat[25]',
-    'filter_cat[0]dayXXX': 'filter_cat[26]',
+    '0dayXXX': 'filter_cat[26]',
     'ebook': 'filter_cat[27]',
     'audiobook': 'filter_cat[28]',
     'music': 'filter_cat[29]',
