@@ -1,0 +1,55 @@
+interactions:
+  - request:
+      body: '{"acquired": true}'
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetRevokedKey0000000000
+        Connection:
+          - keep-alive
+        Content-Length:
+          - '18'
+        Content-Type:
+          - application/json
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: PUT
+      uri: https://api.myepisodes.com/v1/me/episodes/112/1/1
+    response:
+      body:
+        string: '{"error":{"code":"invalid_token","message":"The API key is invalid
+          or has been revoked."}}'
+      headers:
+        CF-RAY:
+          - a719e7094c21b4aa-MIA
+        Connection:
+          - keep-alive
+        Content-Length:
+          - '90'
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:18 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3A54Gyt6ZXK%2BdXLupDQ2lVy2wm4WE%2BO8FY4HbcLdRJ64e08KdE1Cr1ZhHgUj2dEjeq%2Bh6C48bdie8SVcp3%2BVH8lfaicwahVEvzttx9QzieRWYTeogk5lresMEm1xCJgh%2F7h8xB%2BqY%3D"}]}'
+        Server:
+          - cloudflare
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        www-authenticate:
+          - Bearer realm="myepisodes"
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+      status:
+        code: 401
+        message: Unauthorized
+version: 1

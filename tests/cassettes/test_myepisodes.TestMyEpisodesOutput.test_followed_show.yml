@@ -1,0 +1,121 @@
+interactions:
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/me/shows?ignored=all&limit=200&offset=0
+    response:
+      body:
+        string: '{"data":[{"showid":463,"showname":"Battlestar Galactica (1978)","url":"/Battlestar_Galactica_1978","status":{"id":3,"name":"Ended"},"episodes":24,"ignored":true},{"showid":27584,"showname":"Dark
+          Matter (2024)","url":"","status":{"id":3,"name":"Ended"},"episodes":19,"ignored":false},{"showid":112,"showname":"Firefly","url":"/Firefly","status":{"id":3,"name":"Ended"},"episodes":14,"ignored":false},{"showid":834,"showname":"The
+          Office (US)","url":"/The_Office","status":{"id":3,"name":"Ended"},"episodes":202,"ignored":false},{"showid":10,"showname":"The
+          Simpsons","url":"/The_Simpsons","status":{"id":1,"name":"Running"},"episodes":816,"ignored":false}],"meta":{"limit":200,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6d87dbf257a-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:11 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AFzqIZy%2FGM815aS6KvEH0rrPFed7rA5Wfxoghf6SUF1T0leYmlYN6MFDyWn%2FC6A%2Fq%2Bn6l28hh3an%2FhR0VlBkWe3xPilGYEUKWMtVwlrs8owSM0%2BZ4mlM8lCHIYDp80Ou5C1txDmw%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '9'
+        x-ratelimit-reset:
+          - '1798558812'
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: '{"acquired": true}'
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        Content-Length:
+          - '18'
+        Content-Type:
+          - application/json
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: PUT
+      uri: https://api.myepisodes.com/v1/me/episodes/10/1/2
+    response:
+      body:
+        string: '{"showid":10,"season":1,"episode":2,"acquired":true,"watched":false}'
+      headers:
+        CF-RAY:
+          - a719e6dcaf65a4da-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:11 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AMDLm%2BkRdqM869EsyVg7vRzWO7%2BCpqHQZ3Hn7p4TmKXyr4D2dLu84Gd5N1BUQa983FgQo4cLKhChsun6kAj7Sb050zanyrWHH2TlmMc5B798Mng%2BuH8x800t2sdwZeiHGqRC8puM%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '8'
+        x-ratelimit-reset:
+          - '1798558812'
+      status:
+        code: 200
+        message: OK
+version: 1
