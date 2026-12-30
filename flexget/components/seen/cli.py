@@ -160,7 +160,8 @@ def register_parser_arguments():
     forget_parser.add_argument(
         'forget_value',
         metavar='<value>',
-        help='Title or url of entry to forget, or name of task to forget',
+        help='title or url of entry to forget. with --task, glob patterns are accepted, '
+        'use "*" to forget everything in the specified task(s)',
     )
     add_parser = subparsers.add_parser('add', help='Add a title or url to the seen database')
     add_parser.add_argument(

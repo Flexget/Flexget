@@ -4,9 +4,8 @@ Listens events:
 
 forget (string)
 
-    Given string can be task name, remembered field (url, imdb_url) or a title. If given value is a
-    task name then everything in that task will be forgotten. With title all learned fields from it and the
-    title will be forgotten. With field value only that particular field is forgotten.
+    Given string can be a remembered field value (url, imdb_url) or a title. Every entry matching it
+    will be forgotten, along with all of its fields.
 """
 
 from __future__ import annotations
