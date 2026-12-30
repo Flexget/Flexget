@@ -53,7 +53,7 @@ class UrlRewriteTorrentday:
         torrentday:
             uid: xxxxxxxxxxxxx  (required)    NOT YOUR LOGIN. find this in your browser's cookies
             passkey: xxxxxxxxx  (required)    NOT YOUR PASSWORD. see previous
-            cfduid: xxxxxxxxxx  (required)    AGAIN IN THE COOKIES
+            cfduid: xxxxxxxxxx  (optional)    only if your browser has a __cfduid cookie
             rss_key: xxxxxxxxx  (required)    get this from your profile page
             category: xxxxxxxx
 
@@ -83,7 +83,7 @@ class UrlRewriteTorrentday:
                 'oneOf': [{'type': 'integer'}, {'type': 'string', 'enum': list(CATEGORIES)}]
             }),
         },
-        'required': ['rss_key', 'uid', 'passkey', 'cfduid'],
+        'required': ['rss_key', 'uid', 'passkey'],
         'additionalProperties': False,
     }
 
@@ -126,8 +126,9 @@ class UrlRewriteTorrentday:
             cookies = {
                 'uid': str(config['uid']),
                 'pass': config['passkey'],
-                '__cfduid': config['cfduid'],
             }
+            if 'cfduid' in config:
+                cookies['__cfduid'] = config['cfduid']
 
             try:
                 page = requests.get(url, params=params, cookies=cookies).content

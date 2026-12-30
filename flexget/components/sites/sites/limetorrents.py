@@ -78,9 +78,7 @@ class Limetorrents:
             # No special characters - use dashes instead of %20
             cleaned_search_string = clean_symbols(search_string).replace(' ', '-')
 
-            query = 'search/{}/{}/{}'.format(
-                category, cleaned_search_string.encode('utf8'), order_by
-            )
+            query = f'search/{category}/{cleaned_search_string}/{order_by}'
             logger.debug(
                 'Using search: {}; category: {}; ordering: {}',
                 cleaned_search_string,

@@ -40,6 +40,10 @@ class HeBitsSort(Enum):
     random = 7
 
 
+# Config option -> field in the search results
+PROMOTIONS = {'free': 'isFreeleech', 'double': 'isUploadX2', 'triple': 'isUploadX3'}
+
+
 class SearchHeBits:
     """HeBits search plugin."""
 
@@ -124,6 +128,12 @@ class SearchHeBits:
 
             search_results = search_results_response['response']['results']
             for result in search_results:
+                # Every enabled option must match
+                if any(
+                    config.get(option) and not result['torrents'][0][field]
+                    for option, field in PROMOTIONS.items()
+                ):
+                    continue
                 torrent_id = result['torrents'][0]['torrentId']
                 seeders = result['torrents'][0]['seeders']
                 leechers = result['torrents'][0]['leechers']
