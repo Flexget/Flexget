@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from flexget.components.notify.notifiers.mqtt import MQTTNotifier
+from flexget.plugin import PluginWarning
 from flexget.plugins.operate.free_space import get_free_space
 from flexget.task import TaskAbort
 
@@ -162,3 +163,20 @@ class TestMQTTBrokerCert:
         config = {'broker_transport': 'tcp', 'username': 'user', 'password': 'pass'}
         MQTTNotifier().notify('title', 'message', config)
         client.username_pw_set.assert_called_once_with('user', 'pass')
+
+    def test_python_without_tls_version_constants(self, client, monkeypatch):
+        for name in ('PROTOCOL_TLSv1', 'PROTOCOL_TLSv1_1', 'PROTOCOL_TLSv1_2'):
+            monkeypatch.delattr(ssl, name, raising=False)
+        config = {'broker_transport': 'tcp', 'encrypted_communication': True}
+        MQTTNotifier().notify('title', 'message', config)
+        assert client.tls_set.call_args.kwargs['tls_version'] is None
+
+        config['certificates'] = {'tls_version': 'tlsv1.2'}
+        with pytest.raises(PluginWarning):
+            MQTTNotifier().notify('title', 'message', config)
+
+    @pytest.mark.skipif(not hasattr(ssl, 'PROTOCOL_TLSv1_2'), reason='Not supported by Python')
+    def test_configured_tls_version(self, client):
+        config = {'broker_transport': 'tcp', 'certificates': {'tls_version': 'tlsv1.2'}}
+        MQTTNotifier().notify('title', 'message', config)
+        assert client.tls_set.call_args.kwargs['tls_version'] == ssl.PROTOCOL_TLSv1_2
