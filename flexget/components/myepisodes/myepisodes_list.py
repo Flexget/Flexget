@@ -8,13 +8,7 @@ from flexget.event import event
 from flexget.task import TaskAbort
 from flexget.utils.cached_input import cached
 
-from .api_myepisodes import (
-    SITE_URL,
-    MyEpisodesApi,
-    MyEpisodesError,
-    build_schema,
-    raise_unexpected_errors,
-)
+from .api_myepisodes import SITE_URL, MyEpisodesApi, MyEpisodesError, build_schema
 
 logger = logger.bind(name='myepisodes_list')
 
@@ -68,8 +62,6 @@ class MyEpisodesList:
                 except Exception:
                     # Unexpected data for one show: skip it and still list the others
                     logger.exception('Skipping MyEpisodes show that could not be read: {}', show)
-                    if raise_unexpected_errors(task):
-                        raise
         except MyEpisodesError as e:
             raise plugin.PluginError(str(e), logger)
 

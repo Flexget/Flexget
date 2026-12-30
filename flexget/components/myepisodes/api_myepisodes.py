@@ -28,10 +28,6 @@ MY_SHOWS_PAGE_SIZE = 200
 # Never wait longer than this when the API asks us to slow down
 MAX_RETRY_AFTER = 30
 
-# Task option that makes the plugins raise unexpected errors instead of logging them and
-# carrying on. Meant for tests and debugging; it is not the `--test` option.
-RAISE_ERRORS_OPTION = 'myepisodes_raise_errors'
-
 API_KEY_MESSAGE = (
     f'MyEpisodes now uses API keys instead of username and password. '
     f'Create a key at {API_KEYS_URL} and set it as `api_key`.'
@@ -64,18 +60,6 @@ def build_schema(**extra_properties: dict) -> dict:
     }
 
 
-def raise_unexpected_errors(task) -> bool:
-    """Tell whether unexpected errors should be raised rather than logged.
-
-    They are raised only when the task option named by :data:`RAISE_ERRORS_OPTION` is set,
-    e.g. ``execute_task(name, options={'myepisodes_raise_errors': True})`` in a test.
-
-    :param task: The running task.
-    :return: True if the error should be raised.
-    """
-    return bool(getattr(task.options, RAISE_ERRORS_OPTION, False))
-
-
 class MyEpisodesError(Exception):
     """An error returned by, or while talking to, the MyEpisodes API."""
 
@@ -88,6 +72,11 @@ class MyEpisodesError(Exception):
     def is_auth_error(self) -> bool:
         """True if the API key is missing, invalid, revoked, or lacks the needed scope."""
         return self.status in (401, 403)
+
+    @property
+    def is_rate_limited(self) -> bool:
+        """True if the API still refused the request after waiting and retrying."""
+        return self.status == 429
 
 
 class BearerAuth(AuthBase):

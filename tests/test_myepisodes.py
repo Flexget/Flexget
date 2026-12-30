@@ -92,6 +92,7 @@ class TestSelectShow:
         [
             ({'tvmaze_series_id': 9002}, 202),
             ({'tvdb_id': 7001}, 201),
+            ({'tvdb_id': 9999}, None),
             ({}, None),
         ],
     )
@@ -102,6 +103,15 @@ class TestSelectShow:
     def test_name_ignores_only_case_and_spaces(self):
         assert select_show(Entry(title='x', url='x', series_name='  quux '), self.SHOWS) == 203
         assert select_show(Entry(title='x', url='x', series_name='Quux 2'), self.SHOWS) is None
+
+    def test_different_external_id_is_not_matched_by_name(self):
+        entry = Entry(title='x', url='x', series_name='Qux Show', tvdb_id=9999)
+        assert select_show(entry, self.SHOWS[:1], followed={201}) is None
+
+    def test_followed_show_preferred_without_external_match(self):
+        shows = [{'showid': i, 'showname': 'Qux Show', 'external': None} for i in (201, 202)]
+        entry = Entry(title='x', url='x', series_name='Qux Show', tvdb_id=9999)
+        assert select_show(entry, shows, followed={202}) == 202
 
 
 class TestApi:
@@ -170,6 +180,10 @@ class TestOffline:
             mock:
               - {{title: 'Foo.Show.S01E01', series_name: 'Foo Show', series_season: 1, series_episode: 1}}
               - {{title: 'Bar.S01E01', series_name: 'Bar', series_season: 1, series_episode: 1, myepisodes_id: 102}}
+          same_name:
+            mock:
+              - {{title: 'Qux.Show.S01E01', series_name: 'Qux Show', series_season: 1, series_episode: 1, tvdb_id: 7002}}
+              - {{title: 'Qux.Show.S01E02', series_name: 'Qux Show', series_season: 1, series_episode: 2, tvdb_id: 7002}}
           list:
             template: no
             myepisodes_list:
@@ -206,6 +220,54 @@ class TestOffline:
             execute_task('unexpected_data')
         mark_acquired.assert_called_once_with(102, 1, 1)
         assert 'Could not mark `Foo.Show.S01E01` as acquired' in caplog.text
+
+    @pytest.mark.parametrize('followed', [(201,), (201, 202)])
+    def test_external_id_beats_name(self, execute_task, caplog, followed):
+        """A followed or remembered show of the same name is not used if the id says otherwise."""
+        with Session() as session:
+            session.add(MyEpisodesInfo('qux show', 201))
+        shows = [{'showid': i, 'showname': 'Qux Show'} for i in followed]
+        with (
+            mock.patch.object(MyEpisodesApi, 'iter_my_shows', return_value=shows),
+            mock.patch.object(
+                MyEpisodesApi, 'search_shows', return_value=TestSelectShow.SHOWS
+            ) as search,
+            mock.patch.object(MyEpisodesApi, 'mark_acquired') as mark_acquired,
+        ):
+            execute_task('same_name')
+        search.assert_called_once_with('Qux Show')
+        if 202 in followed:
+            assert mark_acquired.call_args_list == [mock.call(202, 1, 1), mock.call(202, 1, 2)]
+        else:
+            mark_acquired.assert_not_called()
+            assert '(myepisodes id 202) is not in your' in caplog.text
+        with Session() as session:
+            assert session.query(MyEpisodesInfo).one().myepisodes_id == 201
+
+    def test_dismissed_show_not_marked(self, execute_task, caplog):
+        show = {'showid': 101, 'showname': 'Foo Show'}
+        with (
+            mock.patch.object(
+                MyEpisodesApi, 'iter_my_shows', return_value=[{**show, 'ignored': True}]
+            ),
+            mock.patch.object(MyEpisodesApi, 'search_shows', return_value=[show]),
+            mock.patch.object(MyEpisodesApi, 'mark_acquired') as mark_acquired,
+        ):
+            execute_task('cached')
+        mark_acquired.assert_not_called()
+        assert '(myepisodes id 101) is not in your' in caplog.text
+
+    def test_rate_limit_stops(self, execute_task, caplog):
+        with (
+            mock.patch.object(MyEpisodesApi, 'iter_my_shows', return_value=[]),
+            mock.patch.object(
+                MyEpisodesApi, 'search_shows', side_effect=MyEpisodesError('slow down', status=429)
+            ),
+            mock.patch.object(MyEpisodesApi, 'mark_acquired') as mark_acquired,
+        ):
+            execute_task('unexpected_data')
+        mark_acquired.assert_not_called()
+        assert 'Not marking the remaining episodes' in caplog.text
 
 
 # --- Online, against the test account ---

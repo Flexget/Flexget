@@ -1,11 +1,18 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from loguru import logger
 
 from flexget import plugin
 from flexget.event import event
 from flexget.task import TaskAbort
 
-from .api_myepisodes import MyEpisodesApi, MyEpisodesError, build_schema, raise_unexpected_errors
+from .api_myepisodes import MyEpisodesApi, MyEpisodesError, build_schema
 from .db import MyEpisodesInfo
+
+if TYPE_CHECKING:
+    from collections.abc import Container
 
 logger = logger.bind(name='myepisodes')
 
@@ -26,13 +33,18 @@ class MyEpisodes:
     it in a separate file (``myepisodes: {api_key: myeps_...}``) that only you can read, e.g.
     ``chmod 600``.
 
-    Only shows you follow on MyEpisodes are marked. The show is found, in this order, by:
+    The show is found, in this order, by:
 
     1. a ``myepisodes_id`` field on the entry. It is used as given, without any lookup.
-    2. a previous match, remembered in the database.
-    3. a show you follow with the same name.
-    4. a search of the MyEpisodes catalogue for the same name. A ``tvdb_id`` or
-       ``tvmaze_series_id`` already on the entry picks between search results.
+    2. a ``tvdb_id`` or ``tvmaze_series_id`` already on the entry, compared with the results of
+       a MyEpisodes catalogue search for the series name.
+    3. a previous match of the name, remembered in the database. Not used if the entry has one
+       of the ids above.
+    4. a show you follow with the same name.
+    5. a search of the MyEpisodes catalogue for the same name.
+
+    Shows found by 2, 4 or 5 are only marked if you follow them; dismissed shows are not marked.
+    A ``myepisodes_id`` or a remembered match is used without checking that.
 
     Names are compared as written, ignoring only case and extra spaces. MyEpisodes names come
     from TVMaze and may differ from the names you use, e.g. a year such as
@@ -76,8 +88,8 @@ class MyEpisodes:
     def __init__(self):
         self._api = None
         self._my_shows = None
-        # Why each series name could not be matched in this run, so it is searched only once
-        self._unmatched = {}
+        # Result of each lookup in this run, an id or why there is none, so it is done only once
+        self._lookups = {}
 
     @plugin.priority(plugin.PRIORITY_LAST)
     def on_task_output(self, task, config):
@@ -87,7 +99,7 @@ class MyEpisodes:
 
         self._api = MyEpisodesApi(config['api_key'], session=task.requests)
         self._my_shows = None
-        self._unmatched = {}
+        self._lookups = {}
         warned = set()
 
         # Marking happens after the download, so a problem here never fails the entry (that
@@ -107,6 +119,10 @@ class MyEpisodes:
                     # The same key is used for every entry, so stop here
                     logger.error(str(e))
                     return
+                if e.is_rate_limited:
+                    # Every further entry would wait and be refused too
+                    logger.warning('{}. Not marking the remaining episodes.', e)
+                    return
                 logger.warning('Could not mark `{}` as acquired: {}', entry['title'], e)
             except TaskAbort:
                 raise
@@ -114,8 +130,6 @@ class MyEpisodes:
                 # Anything else is a bug or unexpected API data: log it and go on to the next
                 # entry rather than let it abort the task
                 logger.exception('Could not mark `{}` as acquired', entry['title'])
-                if raise_unexpected_errors(task):
-                    raise
 
     def _process_entry(self, task, entry):
         self._validate_entry(entry)
@@ -149,21 +163,27 @@ class MyEpisodes:
         if entry.get('myepisodes_id', eval_lazy=False) is not None:
             return self._parse_id(entry)
 
-        myepisodes_id = self._retrieve_id_from_database(db_session, entry)
-        if myepisodes_id:
-            return myepisodes_id
+        # The database only knows names, which can't tell apart shows with the same name. So it is
+        # neither read nor written when the entry has an external id.
+        ids = external_ids(entry)
+        if not ids:
+            myepisodes_id = self._retrieve_id_from_database(db_session, entry)
+            if myepisodes_id:
+                return myepisodes_id
 
-        name_key = entry['series_name'].lower()
-        if name_key in self._unmatched:
-            raise plugin.PluginWarning(self._unmatched[name_key], logger)
-        try:
-            myepisodes_id = self._match_by_name(entry)
-        except plugin.PluginWarning as warning:
-            self._unmatched[name_key] = warning.value
-            raise
+        key = (entry['series_name'].lower(), *ids.items())
+        if key not in self._lookups:
+            try:
+                self._lookups[key] = self._match_show(entry)
+            except plugin.PluginWarning as warning:
+                self._lookups[key] = warning.value
+        result = self._lookups[key]
+        if isinstance(result, str):
+            raise plugin.PluginWarning(result, logger)
 
-        self._save_id(db_session, entry['series_name'], myepisodes_id)
-        return myepisodes_id
+        if not ids:
+            self._save_id(db_session, entry['series_name'], result)
+        return result
 
     @staticmethod
     def _parse_id(entry) -> int:
@@ -210,35 +230,34 @@ class MyEpisodes:
             db_session.add(MyEpisodesInfo(series_name, myepisodes_id))
 
     def _followed_shows(self) -> dict[int, dict]:
-        """Return the shows on the account (followed and ignored), by id. Loaded once."""
+        """Return the followed shows (not the dismissed ones), by id. Loaded once."""
         if self._my_shows is None:
             self._my_shows = {
                 int(show['showid']): show
                 for show in self._api.iter_my_shows(ignored='all')
-                if show.get('showid')
+                if show.get('showid') and not show.get('ignored')
             }
         return self._my_shows
 
-    def _match_by_name(self, entry) -> int:
+    def _match_show(self, entry) -> int:
         """Find the entry's show among the followed shows, then in the catalogue.
 
         :raises plugin.PluginWarning: If the show can't be found, or is not followed.
         """
-        myepisodes_id = self._match_followed_show(entry)
-        if myepisodes_id is not None:
-            return myepisodes_id
+        followed = self._followed_shows()
+        # Followed shows come without external ids, so an entry that has one needs the catalogue
+        if not external_ids(entry):
+            myepisodes_id = match_by_name(entry, list(followed.values()))
+            if myepisodes_id is not None:
+                return myepisodes_id
         myepisodes_id = self._search_catalogue(entry)
-        if myepisodes_id not in self._followed_shows():
+        if myepisodes_id not in followed:
             raise plugin.PluginWarning(
                 f'`{entry["series_name"]}` (myepisodes id {myepisodes_id}) is not in your '
                 'MyEpisodes show list. Follow it on myepisodes.com to have its episodes marked.',
                 logger,
             )
         return myepisodes_id
-
-    def _match_followed_show(self, entry) -> int | None:
-        """Find a single followed show with the same name as the entry."""
-        return match_by_name(entry, list(self._followed_shows().values()))
 
     def _search_catalogue(self, entry) -> int:
         """Search the MyEpisodes catalogue for the entry's show.
@@ -250,7 +269,7 @@ class MyEpisodes:
             if show.get('showid'):
                 candidates[int(show['showid'])] = show
 
-        myepisodes_id = select_show(entry, list(candidates.values()))
+        myepisodes_id = select_show(entry, list(candidates.values()), self._followed_shows())
         if myepisodes_id is not None:
             return myepisodes_id
 
@@ -284,6 +303,15 @@ class MyEpisodes:
         logger.info('Marked {} as acquired.', label)
 
 
+def external_ids(entry) -> dict[str, str]:
+    """Return the external ids already on the entry, by their key in a show's `external`."""
+    return {
+        key: str(entry.get(field, eval_lazy=False))
+        for field, key in EXTERNAL_ID_FIELDS
+        if entry.get(field, eval_lazy=False)
+    }
+
+
 def same_name(a: str | None, b: str | None) -> bool:
     """Compare two show names, ignoring case and extra spaces."""
     return ' '.join((a or '').casefold().split()) == ' '.join((b or '').casefold().split())
@@ -302,29 +330,38 @@ def match_by_name(entry, shows: list[dict]) -> int | None:
     return matches.pop() if len(matches) == 1 else None
 
 
-def select_show(entry, shows: list[dict]) -> int | None:
+def select_show(entry, shows: list[dict], followed: Container[int] = ()) -> int | None:
     """Pick the show matching the entry from catalogue search results.
 
     A show whose TheTVDB or TVMaze id equals an id already on the entry wins. Otherwise the
-    single show with the same name is picked.
+    single show with the same name is picked, looking at followed shows first. Shows whose
+    external id differs from the entry's are never picked by name.
 
     :param entry: The entry.
     :param shows: Shows returned by the catalogue search.
+    :param followed: Ids of the shows followed on the account.
     :return: The show id, or None if there is no single match.
     """
-    for entry_field, external_key in EXTERNAL_ID_FIELDS:
-        wanted = entry.get(entry_field, eval_lazy=False)
-        if not wanted:
-            continue
+    wanted = external_ids(entry)
+    for key, value in wanted.items():
         matches = {
             int(show['showid'])
             for show in shows
-            if str((show.get('external') or {}).get(external_key)) == str(wanted)
+            if str((show.get('external') or {}).get(key)) == value
         }
         if len(matches) == 1:
             return matches.pop()
 
-    return match_by_name(entry, shows)
+    possible = [
+        show
+        for show in shows
+        if all(
+            str((show.get('external') or {}).get(key) or value) == value
+            for key, value in wanted.items()
+        )
+    ]
+    myepisodes_id = match_by_name(entry, [s for s in possible if int(s['showid']) in followed])
+    return myepisodes_id if myepisodes_id is not None else match_by_name(entry, possible)
 
 
 @event('plugin.register')
