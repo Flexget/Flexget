@@ -3,13 +3,18 @@ from jinja2 import Template
 
 from flexget.components.parsing.parsers.parser_guessit import ParserGuessit
 from flexget.components.parsing.parsers.parser_internal import ParserInternal
-from flexget.utils.qualities import Quality
+from flexget.utils.qualities import Quality, Requirements
 
 
 class TestQualityModule:
     def test_get(self):
         assert not Quality(), 'unknown quality is not false'
         assert Quality('foobar') == Quality(), 'unknown not returned'
+
+    def test_requirements_equality_includes_minimum(self):
+        assert Requirements('>=720p') == Requirements('>=720p')
+        assert Requirements('>=720p') != Requirements('>=1080p')
+        assert hash(Requirements('>=720p')) == hash(Requirements('>=720p'))
 
     def test_common_name(self):
         for test_val in ('720p', '1280x720'):
