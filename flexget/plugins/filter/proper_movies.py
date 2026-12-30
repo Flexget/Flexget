@@ -1,17 +1,45 @@
 from datetime import datetime
 
 from loguru import logger
+from sqlalchemy import select
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import Index
 from sqlalchemy.sql.expression import desc
 
-from flexget import plugin
+from flexget import db_schema, plugin
 from flexget.event import event, fire_event
-from flexget.manager import Base
 from flexget.utils.log import log_once
+from flexget.utils.parsers.movie import MovieParser
+from flexget.utils.sqlalchemy_utils import table_schema
 from flexget.utils.tools import parse_timedelta
 
 logger = logger.bind(name='proper_movies')
+Base = db_schema.versioned_base('proper_movies', 0)
+
+
+@db_schema.upgrade('proper_movies')
+def upgrade(ver, session):
+    if ver is None:
+        # Internal movie parser counted every word after the year as a proper.
+        # Re-parse stored titles so inflated counts don't block real propers.
+        # ponytail: re-parses with internal parser even for rows learned via guessit; differs only on v2-style tags
+        table = table_schema('proper_movies', session)
+        for row_id, title, count in session.execute(
+            select(table.c.id, table.c.title, table.c.proper_count)
+        ).all():
+            if not title:
+                continue
+            parser = MovieParser()
+            parser.parse(title)
+            if parser.proper_count != count:
+                session.execute(
+                    table
+                    .update()
+                    .where(table.c.id == row_id)
+                    .values(proper_count=parser.proper_count)
+                )
+        ver = 0
+    return ver
 
 
 class ProperMovie(Base):

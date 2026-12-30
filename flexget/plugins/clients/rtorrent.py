@@ -337,7 +337,7 @@ class RTorrent:
 
         params.insert(0, view)
 
-        resp = self._server.d.multicall2('', params)
+        resp = self._server.d.multicall2('', *params)
 
         # Response is formatted as a list of lists, with just the values
         return [

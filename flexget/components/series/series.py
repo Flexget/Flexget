@@ -708,8 +708,17 @@ class FilterSeries(FilterSeriesBase):
                     )
                 continue
 
-            # reject entity that have been marked as watched in config file
-            if entity.series.begin and entity < entity.series.begin:
+            # reject entity that have been marked as watched in config file.
+            # A special (including a season 0 episode such as S00E01) is released
+            # on its own schedule, so it is not "before" begin when specials are on (#5381).
+            is_special = entity.identified_by == 'special' or (
+                entity.identified_by == 'ep' and entity.season == 0
+            )
+            if (
+                entity.series.begin
+                and entity < entity.series.begin
+                and not (is_special and config.get('specials', True))
+            ):
                 for entry in entries:
                     entry.reject(
                         f'Entity `{entity.identifier}` is before begin value of `{entity.series.begin.identifier}`'
@@ -790,6 +799,7 @@ class FilterSeries(FilterSeriesBase):
                     entity,
                     entries,
                     threshold=ep_threshold,
+                    allow_specials=config.get('specials', True),
                 ):
                     continue
 
@@ -907,7 +917,7 @@ class FilterSeries(FilterSeriesBase):
             logger.debug('no quality meets requirements')
         return result
 
-    def process_entity_tracking(self, entity, entries, threshold):
+    def process_entity_tracking(self, entity, entries, threshold, allow_specials=True):
         """Rejects all entity that are too old or new, return True when this happens.
 
         :param entity: Entity model
@@ -958,6 +968,9 @@ class FilterSeries(FilterSeriesBase):
                 )
             return True
 
+        is_special = entity.identified_by == 'special' or (
+            entity.identified_by == 'ep' and entity.season == 0
+        )
         if (
             latest.identified_by == entity.identified_by
             and latest.identified_by
@@ -966,6 +979,7 @@ class FilterSeries(FilterSeriesBase):
                 'auto',
             ]
             and entity < begin
+            and not (is_special and allow_specials)
         ):
             logger.debug(
                 'episode {} before begin {}! rejecting all occurrences',
@@ -1191,7 +1205,8 @@ class SeriesDBManager(FilterSeriesBase):
                     try:
                         db.set_series_begin(db_series, series_config['begin'])
                     except ValueError as e:
-                        raise plugin.PluginError(e)
+                        # Don't abort the whole task because of one misconfigured series
+                        logger.error('Unable to set begin for series `{}`: {}', series_name, e)
 
             if add_series_tasks:
                 session.bulk_save_objects(add_series_tasks.values())

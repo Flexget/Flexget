@@ -1,9 +1,11 @@
 import shutil
+from base64 import b64decode
 from pathlib import Path
 
 from loguru import logger
 
 from flexget import plugin
+from flexget.components.ftp.sftp_client import HOST_KEY_TYPES
 from flexget.config_schema import parse_size
 from flexget.event import event
 
@@ -19,11 +21,24 @@ def get_free_space(config, task):
         import paramiko
 
         ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
+        host = config['host']
+        port = config.get('port', 22)
         try:
+            if host_key := config.get('host_key'):
+                # Do not load known_hosts here, its entries would take precedence over this key
+                key_type = host_key['key_type']
+                key_class = getattr(paramiko, HOST_KEY_TYPES[key_type])
+                ssh.get_host_keys().add(
+                    host if port == 22 else f'[{host}]:{port}',
+                    key_type,
+                    key_class(data=b64decode(host_key['public_key'])),
+                )
+            else:
+                ssh.load_system_host_keys()
             ssh.connect(
-                config.get('host'),
-                config.get('port', 22),
+                host,
+                port,
                 config.get('user'),
                 config.get('password', None),
                 config.get('pkey', None),
@@ -76,6 +91,16 @@ class PluginFreeSpace:
                     'host': {'type': 'string'},
                     'user': {'type': 'string'},
                     'ssh_key_filepath': {'type': 'string'},
+                    # Only needed when the host is not in ~/.ssh/known_hosts
+                    'host_key': {
+                        'type': 'object',
+                        'properties': {
+                            'key_type': {'type': 'string', 'enum': list(HOST_KEY_TYPES)},
+                            'public_key': {'type': 'string'},
+                        },
+                        'required': ['key_type', 'public_key'],
+                        'additionalProperties': False,
+                    },
                     'allotment': {'type': 'number', 'default': -1},
                 },
                 'required': ['space'],

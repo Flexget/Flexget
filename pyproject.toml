@@ -48,7 +48,7 @@ dependencies = [
   "flask-restx~=1.3",
   "guessit~=4.2.1",                                  # guessit v4.3.0 causes the test `test_ambiguous` to fail. See https://github.com/guessit-io/guessit/issues/966.
   "html5lib~=1.1",
-  "jinja2~=3.1",
+  "jinja2~=3.1.6",
   "jsonschema~=4.23",
   "loguru~=0.7.3",
   "packaging~=26.0",
@@ -82,7 +82,7 @@ dev = [
   "pytest-cov~=7.0",
   "pytest-socket~=0.8.0",
   "pytest-xdist~=3.6",
-  "ruff==0.17.4",
+  "ruff==0.17.8",
   "vcrpy~=8.1",
 ]
 test = [
@@ -219,7 +219,7 @@ lint.ignore = [
   "undocumented-public-init",
   "undocumented-public-method",
   "undocumented-public-module",
-  "undocumented-public-package"
+  "undocumented-public-package",
 ]
 lint.explicit-preview-rules = true
 lint.per-file-ignores."docs/scripts/*" = [ "T20" ]
@@ -291,7 +291,7 @@ filterwarnings = [
   """\
   ignore:In ftputil 6.0.0, the default file path encoding will change from Latin-1 to \
   UTF-8.:DeprecationWarning:flexget.components.ftp.ftp_list\
-  """
+  """,
 ]
 markers = [
   "filecopy(src, dst): mark test to copy a file from `src` to `dst` before running",

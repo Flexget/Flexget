@@ -258,7 +258,8 @@ class TransformingOps(BaseFileOps):
             entry.fail(f'Path value replacement `{dst_path}` failed: {err.args[0]}')
             return
         try:
-            dst_name = entry.render(dst_name)
+            if config.get('rename'):
+                dst_name = entry.render(dst_name)
         except RenderError as err:
             entry.fail(f'Filename value replacement `{dst_name}` failed: {err.args[0]}')
             return

@@ -1445,6 +1445,24 @@ class TestBegin:
                   begin: '2009-05-05'
               - W2Test:
                   begin: '2012-12-31'
+          special_begin_test:
+            mock:
+            - title: 'Ludwig 2024 S00E01-Christmas Special 1080p WEB-DL'
+            - title: 'Ludwig 2024 S02E01 1080p WEB-DL'
+            series:
+              - Ludwig 2024:
+                  exact: yes
+                  specials: yes
+                  begin: S03E01
+          mismatch_test:
+            mock:
+            - title: WTest.S01E02.HDTV.XViD-FlexGet
+            - title: W2Test.S01E02.HDTV.XViD-FlexGet
+            series:
+              - WTest:
+                  identified_by: ep
+                  begin: 1
+              - W2Test
           test_advancement1:
             mock:
             - title: WTest.S01E01
@@ -1500,6 +1518,22 @@ class TestBegin:
         task = execute_task('after_date_test')
         assert len(task.accepted) == 2, (
             'Entries should have been accepted, they are not before the begin episode'
+        )
+
+    def test_special_before_begin(self, execute_task):
+        task = execute_task('special_begin_test')
+        assert task.find_entry(
+            'accepted', title='Ludwig 2024 S00E01-Christmas Special 1080p WEB-DL'
+        ), 'A special should be accepted even when it is numbered before the begin episode'
+        assert task.find_entry('rejected', title='Ludwig 2024 S02E01 1080p WEB-DL'), (
+            'A regular episode before begin should still be rejected'
+        )
+
+    def test_begin_identifier_mismatch(self, execute_task):
+        task = execute_task('mismatch_test')
+        assert not task.aborted, 'Begin identifier mismatch should not abort the task'
+        assert task.find_entry('accepted', title='W2Test.S01E02.HDTV.XViD-FlexGet'), (
+            'Other series should still be processed'
         )
 
 

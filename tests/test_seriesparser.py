@@ -700,6 +700,20 @@ class TestSeriesParser:
         s = parse('The Show (UK) S01E01', name='The Show (US)')
         assert not s.valid
 
+    def test_id_regexps_keep_final_season_internal(self):
+        s = ParserInternal().parse_series(
+            'Series Name Final Season - 01',
+            name='Series Name',
+            identified_by='id',
+            id_regexps=[r'(final) season (\d+)'],
+        )
+        assert s.valid
+        assert s.id == 'final-01'
+        assert not s.proper
+
+        s = ParserInternal().parse_series('Series Name Final S01E01', name='Series Name')
+        assert s.proper
+
     def test_id_regexps(self, parse):
         id_regexps = ['(dog)?e(cat)?']
         s = parse('The Show dogecat', name='The Show', id_regexps=id_regexps)
