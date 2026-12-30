@@ -448,32 +448,8 @@ class InputRedacted(InputGazelleMusic):
         self.params['releasetype'].update({'demo': 17, 'concert recording': 18, 'dj mix': 19})
 
 
-class InputNotWhat(InputGazelleMusic):
-    """A plugin that searches NWCD."""
-
-    def __init__(self):
-        """Set up custom base_url and parameters."""
-        super().__init__()
-        self.base_url = 'https://notwhat.cd'
-
-        self.params['media'].extend(['Blu-ray', 'Unknown'])
-        self.params['releasetype'].update({'demo': 22, 'dj mix': 23, 'concert recording': 24})
-        self.params['haslog'].update({
-            'gold': 102,
-            'silver': 101,
-            'gold/silver': 100,
-            'lineage': -5,
-            'unscored': -1,
-            'missing lineage': -6,
-            'missing dr score': -7,
-            'missing sample rate': -8,
-            'missing description': -9,
-        })
-
-
 @event('plugin.register')
 def register_plugin():
     plugin.register(InputGazelle, 'gazelle', interfaces=['task', 'search'], api_ver=2)
     plugin.register(InputGazelleMusic, 'gazellemusic', interfaces=['task', 'search'], api_ver=2)
     plugin.register(InputRedacted, 'redacted', interfaces=['task', 'search'], api_ver=2)
-    plugin.register(InputNotWhat, 'notwhatcd', interfaces=['task', 'search'], api_ver=2)
