@@ -34,6 +34,28 @@ class TestPathscrub:
             result = pathscrub(test, os='windows', filename=False)
             assert result == value, f'{result} != {value}'
 
+    def test_windows_reserved_names(self):
+        # Reserved device names are illegal on Windows, with or without an
+        # extension, in any path component
+        win_reserved = {
+            'CON': 'CON_',
+            'con.txt': 'con_.txt',
+            'downloads/NUL': 'downloads/NUL_',
+            'C:\\aux\\file.mkv': 'C:\\aux_\\file.mkv',
+            'COM1.log': 'COM1_.log',
+            'lpt9': 'lpt9_',
+            # Names that merely contain a reserved name are fine
+            'CONSOLE': 'CONSOLE',
+            'COM0': 'COM0',
+            'COM10.txt': 'COM10.txt',
+            'myCON.txt': 'myCON.txt',
+        }
+        for test, value in win_reserved.items():
+            result = pathscrub(test, os='windows', filename=False)
+            assert result == value, f'{result} != {value}'
+        # Reserved names are only special on Windows
+        assert pathscrub('CON', os='linux', filename=False) == 'CON'
+
     def test_degenerate(self):
         # If path is reduced to nothing, make sure it complains
         with pytest.raises(
