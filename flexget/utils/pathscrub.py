@@ -12,6 +12,18 @@ platform_replaces = {
     'mac': [['[: ]+', ' ']],  # Only colon is illegal here
     'linux': [],  # No illegal chars
 }
+# Reserved device names on Windows, illegal as a path component with or
+# without an extension (e.g. both `CON` and `con.txt`)
+windows_reserved_names = {'CON', 'PRN', 'AUX', 'NUL'} | {
+    f'{prefix}{number}' for prefix in ('COM', 'LPT') for number in range(1, 10)
+}
+
+
+def _scrub_windows_reserved(component: str) -> str:
+    stem, dot, extension = component.partition('.')
+    if stem.strip().upper() in windows_reserved_names:
+        return f'{stem.rstrip()}_{dot}{extension}'
+    return component
 
 
 def pathscrub(dirty_path: str, os: str | None = None, filename: bool = False) -> str:
@@ -48,6 +60,7 @@ def pathscrub(dirty_path: str, os: str | None = None, filename: bool = False) ->
     path = '/'.join(comp.strip() for comp in path.split('/'))
     if os == 'windows':
         path = '\\'.join(comp.strip() for comp in path.split('\\'))
+        path = re.sub(r'[^/\\]+', lambda match: _scrub_windows_reserved(match.group()), path)
     path = path.strip()
     # If we stripped everything from a filename, complain
     if filename and dirty_path and not path:
