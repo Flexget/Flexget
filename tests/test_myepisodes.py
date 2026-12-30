@@ -9,6 +9,10 @@ The test account is registered to flexget@sharklasers.com, a public Guerrilla Ma
 reset its password from there to sign in and create a key. Keep the shows above as they are,
 or the tests will need updating.
 
+NOTE: This is a public account: anyone can read that inbox, take over the account or change its
+shows, so re-recording may break at any time. Sharing an account like this is likely a bad
+practice, don't copy it for other tests. Replaying the existing cassettes is not affected.
+
 To record, delete the cassettes and set ``MYEPISODES_TEST_API_KEY`` to a ``write`` key of the
 test account. The key is replaced by :data:`PLACEHOLDER_KEY` before the cassettes are
 written. Check that it is not in ``tests/cassettes/test_myepisodes.*`` before committing.
