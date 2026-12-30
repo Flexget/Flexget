@@ -148,13 +148,18 @@ class MQTTNotifier:
         if certs or config.get('encrypted_communication'):
             logger.debug('TLS certificate config: {}', certs)
 
-            tls_version_map = {
-                'tlsv1.2': ssl.PROTOCOL_TLSv1_2,
-                'tlsv1.1': ssl.PROTOCOL_TLSv1_1,
-                'tlsv1': ssl.PROTOCOL_TLSv1,
-            }
             # None negotiates the highest version supported by both sides
-            tls_version = tls_version_map.get(certs.get('tls_version'))
+            tls_version = None
+            if version_name := certs.get('tls_version'):
+                # These constants are missing from some Python builds, so only look up the needed one
+                constant = {
+                    'tlsv1.2': 'PROTOCOL_TLSv1_2',
+                    'tlsv1.1': 'PROTOCOL_TLSv1_1',
+                    'tlsv1': 'PROTOCOL_TLSv1',
+                }[version_name]
+                tls_version = getattr(ssl, constant, None)
+                if tls_version is None:
+                    raise PluginWarning(f'This Python does not support tls_version {version_name}')
             logger.verbose('TLS version is {}', tls_version or 'negotiated automatically')
 
             validate_cert = certs.get('validate_broker_cert', True)
