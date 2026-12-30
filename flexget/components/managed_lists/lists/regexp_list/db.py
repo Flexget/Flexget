@@ -78,12 +78,11 @@ def get_regexps_by_list_id(
     query = session.query(RegexListRegexp).filter(RegexListRegexp.list_id == list_id)
     if count:
         return query.count()
-    query = query.slice(start, stop).from_self()
     if descending:
         query = query.order_by(getattr(RegexListRegexp, order_by).desc())
     else:
         query = query.order_by(getattr(RegexListRegexp, order_by))
-    return query.all()
+    return query.slice(start, stop).all()
 
 
 @with_session
