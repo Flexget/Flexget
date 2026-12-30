@@ -65,7 +65,11 @@ def test_post_defaults():
 
 def test_execute_help_lists_inject():
     help_text = get_parser('execute').format_help()
-    assert '--inject TITLE [URL ...]' in help_text
+    assert (
+        '--inject TITLE [URL ...] inject an entry with TITLE and an optional URL into the tasks. '
+        'after the URL, add `accept` to accept it, `force` to keep plugins from rejecting it'
+        in ' '.join(help_text.split())
+    )
 
 
 def test_help_when_config_is_missing(capsys, monkeypatch):

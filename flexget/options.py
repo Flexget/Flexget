@@ -524,8 +524,8 @@ class CoreArgumentParser(ArgumentParser):
             nargs='+',
             action=InjectAction,
             metavar=('TITLE', 'URL'),
-            help='inject an entry with TITLE and an optional URL into the tasks. add `accept` to '
-            'accept it, `force` to keep plugins from rejecting it',
+            help='inject an entry with TITLE and an optional URL into the tasks. after the URL, '
+            'add `accept` to accept it, `force` to keep plugins from rejecting it',
         )
         # Plugins should respect these flags where appropriate
         exec_parser.add_argument(
