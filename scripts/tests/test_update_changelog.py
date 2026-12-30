@@ -45,6 +45,8 @@ def test_new_entries_join_existing_section():
     changes = MDChangeSet.from_md_lines(lines)
     changes.parse_message('[fix] three')
     changes.parse_message('[fix] four')
+    changes.parse_message('Merge pull request #1 from a/b\n\n[fix] three')
+    changes.parse_message('[fix] one')
     changes.parse_message('[add] five')
     changes.parse_message('[add] six')
     assert ''.join(changes.to_md_lines()) == (

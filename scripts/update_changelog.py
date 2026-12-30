@@ -64,7 +64,10 @@ class MDChangeSet:
                 r'#(\d{3,4})', r'[#\1](https://github.com/Flexget/Flexget/issues/\1)', item
             )
             item = f'- {item}\n'
-            self.sections.setdefault(cat, []).insert(0, item)
+            items = self.sections.setdefault(cat, [])
+            # Merge commits repeat the tagged PR title
+            if item not in items:
+                items.insert(0, item)
         return found
 
     def change_items(self, message: str):
