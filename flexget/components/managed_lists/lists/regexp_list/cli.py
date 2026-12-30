@@ -77,7 +77,7 @@ def action_del(options):
             console(f'Removing regexp {options.regexp} from list {options.list_name}')
             session.delete(regexp)
         else:
-            console(f'Could not find regexp {options.movie_title} in list {options.list_name}')
+            console(f'Could not find regexp {options.regexp} in list {options.list_name}')
             return
 
 
