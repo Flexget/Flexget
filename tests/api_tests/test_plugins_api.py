@@ -1,3 +1,5 @@
+import pytest
+
 from flexget.api.app import base_message
 from flexget.api.core.plugins import ObjectsContainer as OC
 from flexget.utils import json
@@ -70,3 +72,8 @@ class TestPluginsAPI:
 
         errors = schema_match(OC.plugin_object, data)
         assert not errors
+
+    @pytest.mark.parametrize('query', ['page=0', 'page=-1', 'per_page=0', 'per_page=-1'])
+    def test_invalid_pagination(self, api_client, query):
+        rsp = api_client.get(f'/plugins/?{query}')
+        assert rsp.status_code == 400, f'Response code is {rsp.status_code}'
