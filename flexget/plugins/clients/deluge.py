@@ -55,7 +55,6 @@ class DelugePlugin:
             config['password'],
             decode_utf8=True,
         )
-        client._detect_deluge_version = lambda: setattr(client, 'deluge_version', 2)
         return client
 
     def prepare_config(self, config):
