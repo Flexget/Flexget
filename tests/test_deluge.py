@@ -15,6 +15,9 @@ def test_deluge_preserves_protocol_detection():
     }
 
     mock_client_class = MagicMock()
+    mock_client = mock_client_class.return_value
+    detect_deluge_version = MagicMock()
+    mock_client._detect_deluge_version = detect_deluge_version
     mock_module = ModuleType('deluge_client')
     mock_module.DelugeRPCClient = mock_client_class
 
@@ -29,5 +32,5 @@ def test_deluge_preserves_protocol_detection():
         decode_utf8=True,
     )
 
-    assert client is mock_client_class.return_value
-    assert '_detect_deluge_version' not in vars(client)
+    assert client is mock_client
+    assert client._detect_deluge_version is detect_deluge_version
