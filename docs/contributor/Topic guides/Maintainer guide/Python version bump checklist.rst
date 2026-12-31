@@ -48,6 +48,7 @@ Finalizing changes
 Post-merge actions
 ==================
 
-- Update wiki:
+- Update the user guide:
 
-  - After the pull request with these changes has been merged, update the `upgrade actions <https://flexget.com/en/UpgradeActions>`__ on the FlexGet wiki.
+  - After the pull request with these changes has been merged, update the `upgrade actions <https://flexget.com/UpgradeActions>`__ in the
+    `Flexget/wiki <https://github.com/Flexget/wiki>`__ repository.
