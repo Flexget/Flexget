@@ -174,7 +174,7 @@ _audios = [
     QualityComponent('audio', 20, 'aac', f'aac{channels}?'),
     QualityComponent('audio', 30, 'dd5.1', f'dd{channels}'),
     QualityComponent('audio', 40, 'ac3', f'ac3{channels}?'),
-    QualityComponent('audio', 45, 'dd+5.1', f'dd[p+]{channels}'),
+    QualityComponent('audio', 45, 'dd+5.1', f'dd[p+]a?{channels}'),
     QualityComponent('audio', 50, 'flac', f'flac{channels}?'),
     # The DTSs are a bit backwards, but the more specific one needs to be parsed first
     QualityComponent('audio', 70, 'dtshd', rf'dts[\W_]?hd(?:[\W_]?ma)?{channels}?'),
