@@ -1058,7 +1058,7 @@ class Manager:
             filename = os.path.join(
                 log_dir, datetime.now().strftime('crash_report.%Y.%m.%d.%H%M%S%f.log')
             )
-            with codecs.open(filename, 'w', encoding='utf-8') as outfile:
+            with open(filename, 'w', encoding='utf-8') as outfile:
                 outfile.writelines(flexget.log.debug_buffer)
                 traceback.print_exc(file=outfile)
             logger.critical(

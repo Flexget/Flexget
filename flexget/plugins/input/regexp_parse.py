@@ -1,4 +1,3 @@
-import codecs
 import os
 import re
 
@@ -163,7 +162,7 @@ class RegexpParse:
 
         # if it's a file open it and read into content (assume utf-8 encoding)
         if os.path.isfile(path):
-            with codecs.open(path, 'r', encoding=encoding or 'utf-8') as u:
+            with open(path, encoding=encoding or 'utf-8') as u:
                 content = u.read()
         # else use requests to get the data
         else:
