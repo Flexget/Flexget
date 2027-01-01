@@ -268,6 +268,11 @@ class TestSeriesParser:
             f'failed to parse quality from {s.data}'
         )
 
+        s = parse(name='DV Test', data='DV.Test.S01E02.1080p.WEB-DL.H.264-FlexGet')
+        assert s.quality.name == '1080p webdl h264', (
+            f'series name should not affect quality of {s.data}'
+        )
+
     def test_quality_parenthesis(self, parse):
         """SeriesParser: quality in parenthesis."""
         s = parse(name='Foo Bar', data='Foo.Bar.S01E01.[720p].HDTV.x264-FlexGet')

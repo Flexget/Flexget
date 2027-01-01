@@ -138,27 +138,7 @@ class ParserGuessit:
 
         return source
 
-    @staticmethod
-    def _color_range(guessit_result, other):
-        """Return the color range parts of a guessit result, in a form `qualities.Quality` understands."""
-        color_range = []
-        if 'dolby vision' in other:
-            color_range.append('dolbyvision')
-        if 'hdr10' in other:
-            # guessit has no HDR10+ property, it reports `HDR10` and leaves the plus sign behind
-            hdr_plus = any(
-                match.value == 'HDR10'
-                and re.match(
-                    r'[^\w]?(\+|plus\b|p\b)', match.input_string[match.end :], re.IGNORECASE
-                )
-                for match in guessit_result.matches['other']
-            )
-            color_range.append('hdrplus' if hdr_plus else 'hdr')
-        if not color_range and 'standard dynamic range' in other:
-            color_range.append('sdr')
-        return color_range
-
-    def _quality(self, guessit_result):
+    def _quality(self, guessit_result, data):
         """Generate a FlexGet Quality from a guessit result."""
         resolution = normalize_component(guessit_result.values_list.get('screen_size'))
         other = normalize_component(guessit_result.values_list.get('other'))
@@ -170,8 +150,6 @@ class ParserGuessit:
         codec = normalize_component(guessit_result.values_list.get('video_codec'))
         if '10bit' in normalize_component(guessit_result.values_list.get('color_depth')):
             codec.append('10bit')
-
-        color_range = self._color_range(guessit_result, other)
 
         audio = normalize_component(guessit_result.values_list.get('audio_codec'))
         audio_profile = normalize_component(guessit_result.values_list.get('audio_profile'))
@@ -186,7 +164,7 @@ class ParserGuessit:
 
         # Make sure everything are strings (guessit will return lists when there are multiples)
         flattened_qualities = []
-        for component in (resolution, source, codec, color_range, audio):
+        for component in (resolution, source, codec, audio):
             if isinstance(component, list):
                 flattened_qualities.append(' '.join(component))
             elif isinstance(component, str):
@@ -197,7 +175,14 @@ class ParserGuessit:
                     f'Guessit quality returned type {type(component)}: {component}. Expected str or list.',
                 )
 
-        return qualities.Quality(' '.join(flattened_qualities))
+        quality = qualities.Quality(' '.join(flattened_qualities))
+        # Guessit does not know all of our color ranges (e.g. HDR10+), so use our own parsing for
+        # those. The title is skipped, as it may contain something that looks like a color range.
+        title = guessit_result.matches['title']
+        color_range = qualities.Quality(data[title[0].end if title else 0 :]).color_range
+        if color_range:
+            quality.color_range = color_range
+        return quality
 
     # movie_parser API
     def parse_movie(self, data, **kwargs):
@@ -212,7 +197,7 @@ class ParserGuessit:
             name=guess_result.get('title'),
             year=guess_result.get('year'),
             proper_count=self._proper_count(guess_result),
-            quality=self._quality(guess_result),
+            quality=self._quality(guess_result, data),
             release_group=guess_result.get('release_group'),
             valid=bool(
                 guess_result.get('title')
@@ -310,7 +295,7 @@ class ParserGuessit:
             # guessit >=2.1.4 returns a list for multi-packs, but we just want the first one and the number of eps
             episode = episode[0]
         date = guess_result.get('date')
-        quality = self._quality(guess_result)
+        quality = self._quality(guess_result, data)
         proper_count = self._proper_count(guess_result)
         group = guess_result.get('release_group')
         # Validate group with from_group
