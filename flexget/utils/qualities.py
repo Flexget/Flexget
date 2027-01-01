@@ -411,8 +411,8 @@ class RequirementComponent:
     def __eq__(self, other) -> bool:
         if not isinstance(other, RequirementComponent):
             return False
-        return (self.max, self.max, self.acceptable, self.none_of) == (
-            other.max,
+        return (self.min, self.max, self.acceptable, self.none_of) == (
+            other.min,
             other.max,
             other.acceptable,
             other.none_of,
