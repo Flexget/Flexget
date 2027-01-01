@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import collections
 import contextlib
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
@@ -14,28 +13,26 @@ from flexget.components.sftp.base import (
     DEFAULT_CONNECT_TRIES,
     DEFAULT_SFTP_PORT,
     DEFAULT_SOCKET_TIMEOUT_SEC,
+    HOST_KEY_SCHEMA,
     SFTPConfig,
-    SFTPManager,
+    sftp_session,
 )
 from flexget.config_schema import one_or_more
 from flexget.entry import Entry
 from flexget.event import event
+from flexget.task import TaskAbort
 
 if TYPE_CHECKING:
-    from loguru import Logger
+    from asyncssh import SFTPClient
 
     from flexget.task import Task
 
 with contextlib.suppress(ImportError):
     import asyncssh
-    from asyncssh import (
-        FILEXFER_TYPE_DIRECTORY,
-        FILEXFER_TYPE_SYMLINK,
-        ConnectionLost,
-        SFTPConnectionLost,
-    )
 
 logger = logger.bind(name='sftp_list')
+
+MAX_CONCURRENT_REQUESTS = 256
 
 
 class SftpList:
@@ -53,11 +50,11 @@ class SftpList:
     private_key           Path to the private key (if any) to log into the SSH server.
     private_key_pass      Password for the private key (if needed).
     recursive             Indicates whether the listing should be recursive.
-    get_size              Indicates whetern to calculate the size of the remote file/directory.
+    get_size              Indicates whether to calculate the size of the remote file/directory.
                           WARNING: This can be very slow when computing the size of directories!
-    files_only            Indicates whether to omit diredtories from the results.
+    files_only            Indicates whether to omit directories from the results.
     dirs_only             Indicates whether to omit files from the results.
-    dirs                  List of directories to download.
+    dirs                  List of directories to list.
     socket_timeout_sec    Socket timeout in seconds (default 15 seconds).
     connection_tries      Number of times to attempt to connect before failing (default 3).
     host_key              Specifies a host key not already in known_hosts
@@ -93,15 +90,7 @@ class SftpList:
             'dirs': one_or_more({'type': 'string', 'default': '.'}),
             'socket_timeout_sec': {'type': 'integer', 'default': DEFAULT_SOCKET_TIMEOUT_SEC},
             'connection_tries': {'type': 'integer', 'default': DEFAULT_CONNECT_TRIES},
-            'host_key': {
-                'type': 'object',
-                'properties': {
-                    'key_type': {'type': 'string'},
-                    'public_key': {'type': 'string'},
-                },
-                'required': ['key_type', 'public_key'],
-                'additionalProperties': False,
-            },
+            'host_key': HOST_KEY_SCHEMA,
         },
         'additionalProperties': False,
         'required': ['host', 'username'],
@@ -110,161 +99,147 @@ class SftpList:
     @classmethod
     def on_task_input(cls, task: Task, config: dict) -> list[Entry]:
         """Input task handler."""
-        host_key = config.get('host_key')
-        sftp_config = SFTPConfig(
-            host=config['host'],
-            port=config['port'],
-            username=config['username'],
-            password=config.get('password'),
-            client_keys=config.get('private_key'),
-            passphrase=config.get('private_key_pass'),
-            key_type=host_key['key_type'] if host_key else None,
-            public_key=host_key['public_key'] if host_key else None,
-            login_timeout=config['socket_timeout_sec'],
-        )
-        dirs = config['dirs']
-        if isinstance(dirs, str):
-            dirs = [dirs]
         if config['files_only'] and config['dirs_only']:
             logger.warning(
                 'Both files_only and dirs_only are set. This will result in no entries being discovered.'
             )
-        sftp_manager = SFTPListManager(
-            sftp_config=sftp_config,
-            files_only=config['files_only'],
-            dirs_only=config['dirs_only'],
-            recurse=config['recursive'],
-            get_size=config['get_size'],
+        return asyncio.run(cls._list(config))
+
+    @staticmethod
+    async def _list(config: dict) -> list[Entry]:
+        sftp_config = SFTPConfig.from_task_config(config)
+        dirs = config['dirs']
+        if isinstance(dirs, str):
+            dirs = [dirs]
+        async with sftp_session(
+            sftp_config,
+            socket_timeout_sec=config['socket_timeout_sec'],
             connection_tries=config['connection_tries'],
-            logger=logger,
-            max_concurrent_requests=256,
-        )
-        return asyncio.run(sftp_manager.run([PurePosixPath(d) for d in dirs]))
+        ) as sftp:
+            lister = SFTPLister(
+                sftp,
+                sftp_config,
+                files_only=config['files_only'],
+                dirs_only=config['dirs_only'],
+                recursive=config['recursive'],
+                get_size=config['get_size'],
+            )
+            try:
+                results = await asyncio.gather(*[lister.list_root(d) for d in dirs])
+            except (
+                asyncssh.ConnectionLost,
+                asyncssh.SFTPConnectionLost,
+                asyncssh.SFTPNoConnection,
+            ) as e:
+                # An incomplete list must not look like a complete one
+                raise TaskAbort(f'Lost connection to {sftp_config.host}: {e}') from e
+        return [entry for entries in results for entry in entries]
 
 
-class SFTPListManager(SFTPManager):
+class SFTPLister:
     def __init__(
         self,
-        *,
+        sftp: SFTPClient,
         sftp_config: SFTPConfig,
+        *,
         files_only: bool,
         dirs_only: bool,
-        recurse: bool,
+        recursive: bool,
         get_size: bool,
-        connection_tries: int,
-        logger: Logger,
-        max_concurrent_requests: int,
     ):
-        super().__init__(
-            sftp_config=sftp_config,
-            connection_tries=connection_tries,
-            logger=logger,
-        )
+        self.sftp = sftp
+        self.sftp_config = sftp_config
         self.files_only = files_only
         self.dirs_only = dirs_only
-        self.recurse = recurse
+        self.recursive = recursive
         self.get_size = get_size
-        self.entries = []
-        self.cwd = PurePosixPath('/')
-        self.max_concurrent_requests = max_concurrent_requests
-        self.queue: asyncio.Queue[PurePosixPath] = asyncio.Queue()
-        self.url_prefix = f'sftp://{sftp_config.username}{f":{sftp_config.password}" if sftp_config.password else ""}@{sftp_config.host}:{sftp_config.port}'
-        self.walked_dirs: set[PurePosixPath] = set()
-        self.dir_sizes: dict[PurePosixPath, int] = collections.defaultdict(int)
+        self.semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
+        login = sftp_config.username
+        if sftp_config.password:
+            login += f':{sftp_config.password}'
+        port = '' if sftp_config.port == DEFAULT_SFTP_PORT else f':{sftp_config.port}'
+        self.url_prefix = f'sftp://{login}@{sftp_config.host}{port}/'
 
-    async def run(self, dirs: list[PurePosixPath]) -> list[Entry]:
-        await self.connect()
-        if any(not d.is_absolute() for d in dirs):
-            await self.getcwd()
-        for d in dirs:
-            self.queue.put_nowait(d if d.is_absolute() else self.cwd / d)
-        tasks = [asyncio.create_task(self._worker()) for _ in range(self.max_concurrent_requests)]
-        await self.queue.join()
-        for t in tasks:
-            t.cancel()
-        if self.recurse and not self.files_only:
-            if self.get_size:
-                # Sort directories by path depth in descending order for bottom-up accumulation
-                sorted_dirs = sorted(self.walked_dirs, key=lambda p: len(p.parts), reverse=True)
-                for d in sorted_dirs:
-                    # Bubble up the directory's size to its parent if its parent was also scanned
-                    if d.parent in self.walked_dirs:
-                        self.dir_sizes[d.parent] += self.dir_sizes[d]
-            for d in self.walked_dirs:
-                self.add_entry(d, self.dir_sizes[d] if self.get_size else None)
-        await self.disconnect()
-        return self.entries
+    async def list_root(self, directory: str) -> list[Entry]:
+        try:
+            path = PurePosixPath(await self.sftp.realpath(directory))
+        except (asyncssh.SFTPConnectionLost, asyncssh.SFTPNoConnection):
+            raise
+        except asyncssh.Error as e:
+            logger.warning('Failed to open {} ({})', directory, e)
+            return []
+        entries, _ = await self._scan(path, create_entries=True)
+        return entries
 
-    async def _worker(self) -> None:
-        while True:
-            await self._process_dir(await self.queue.get())
-            self.queue.task_done()
+    async def _scan(
+        self, directory: PurePosixPath, *, create_entries: bool
+    ) -> tuple[list[Entry], int]:
+        """Return the entries in a directory, and the total size of the files in it.
 
-    async def _process_dir(self, directory: PurePosixPath) -> None:
-        while True:
-            await self.ready.wait()
-            if self.reconnect_failed:
-                break
-            worker_version = self.connection_version
-            sftp = self.sftp
-            try:
-                async for item in sftp.scandir(directory):
+        :param create_entries: `False` if only the size is needed
+        """
+        entries: list[Entry] = []
+        total_size = 0
+        subdirs: list[PurePosixPath] = []
+        try:
+            async with self.semaphore:
+                async for item in self.sftp.scandir(directory):
                     if item.filename in {'.', '..'}:
                         continue
-                    full_path = directory / item.filename
-                    item_type = item.attrs.type
-                    item_size = item.attrs.size or 0
-                    if item_type == FILEXFER_TYPE_SYMLINK:
-                        realpath_attrs = await sftp.stat(full_path, follow_symlinks=True)
-                        if realpath_attrs.type == FILEXFER_TYPE_DIRECTORY:
-                            item_type = FILEXFER_TYPE_DIRECTORY
-                        else:
-                            item_size = realpath_attrs.size
-                    if item_type == FILEXFER_TYPE_DIRECTORY:
-                        if self.recurse:
-                            self.queue.put_nowait(full_path)
-                            self.walked_dirs.add(full_path)
-                        elif not self.files_only:
-                            self.add_entry(full_path, 0 if self.get_size else None)
+                    path = directory / item.filename
+                    attrs = item.attrs
+                    if attrs.type in {
+                        asyncssh.FILEXFER_TYPE_SYMLINK,
+                        asyncssh.FILEXFER_TYPE_UNKNOWN,
+                    }:
+                        try:
+                            attrs = await self.sftp.stat(path)
+                        except (asyncssh.SFTPConnectionLost, asyncssh.SFTPNoConnection):
+                            raise
+                        except asyncssh.SFTPError as e:
+                            logger.warning('Skipping {} ({})', path, e)
+                            continue
+                    if attrs.type == asyncssh.FILEXFER_TYPE_DIRECTORY:
+                        subdirs.append(path)
+                    elif attrs.type == asyncssh.FILEXFER_TYPE_REGULAR:
+                        size = attrs.size or 0
+                        total_size += size
+                        if create_entries and not self.dirs_only:
+                            entries.append(self._create_entry(path, size))
                     else:
-                        if not self.dirs_only:
-                            self.add_entry(full_path, item_size if self.get_size else None)
-                        if self.get_size:
-                            self.dir_sizes[directory] += item_size
-                break
-            except (ConnectionLost, SFTPConnectionLost):
-                await self.connect(worker_version)
-            except (OSError, asyncssh.Error) as e:
-                logger.error('Failed to generate entries in {}, reason: {}', directory, e)
-                break
+                        logger.warning('Skipping unknown file: {}', path)
+        except (asyncssh.SFTPConnectionLost, asyncssh.SFTPNoConnection):
+            raise
+        except asyncssh.Error as e:
+            logger.warning('Failed to list {} ({})', directory, e)
 
-    def add_entry(self, path: PurePosixPath, size: int | None) -> None:
-        if not path.is_absolute():
-            path = self.cwd / path
+        # The size of a directory requires a scan of its content, even if that content isn't listed
+        if self.recursive or (self.get_size and not self.files_only):
+            results = await asyncio.gather(*[
+                self._scan(subdir, create_entries=create_entries and self.recursive)
+                for subdir in subdirs
+            ])
+        else:
+            results = [([], 0)] * len(subdirs)
+        for subdir, (sub_entries, sub_size) in zip(subdirs, results, strict=True):
+            total_size += sub_size
+            if create_entries and not self.files_only:
+                entries.append(self._create_entry(subdir, sub_size))
+            entries.extend(sub_entries)
+        return entries, total_size
+
+    def _create_entry(self, path: PurePosixPath, size: int) -> Entry:
+        config = self.sftp_config
         entry = Entry(title=path.name, url=urljoin(self.url_prefix, quote(str(path))))
-        if self.sftp_config.client_keys:
-            entry['private_key'] = self.sftp_config.client_keys
-            if self.sftp_config.passphrase:
-                entry['private_key_pass'] = self.sftp_config.passphrase
-        if self.sftp_config.key_type and self.sftp_config.public_key:
-            entry['host_key'] = {
-                'key_type': self.sftp_config.key_type,
-                'public_key': self.sftp_config.public_key,
-            }
+        if config.private_key:
+            entry['private_key'] = config.private_key
+            if config.private_key_pass:
+                entry['private_key_pass'] = config.private_key_pass
+        if config.key_type and config.public_key:
+            entry['host_key'] = {'key_type': config.key_type, 'public_key': config.public_key}
         if self.get_size:
             entry['content_size'] = size
-        self.entries.append(entry)
-
-    async def getcwd(self) -> None:
-        while True:
-            if self.reconnect_failed:
-                break
-            worker_version = self.connection_version
-            try:
-                self.cwd = PurePosixPath(await self.sftp.getcwd())
-                break
-            except (ConnectionLost, SFTPConnectionLost):
-                await self.connect(worker_version)
+        return entry
 
 
 @event('plugin.register')

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import shutil
+from collections import defaultdict
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -13,23 +13,23 @@ from flexget.components.sftp.base import (
     DEFAULT_CONNECT_TRIES,
     DEFAULT_SFTP_PORT,
     DEFAULT_SOCKET_TIMEOUT_SEC,
+    HOST_KEY_SCHEMA,
     SFTPConfig,
-    SFTPManager,
+    sftp_session,
 )
 from flexget.event import event
 from flexget.utils.template import RenderError, render_from_entry
 
 if TYPE_CHECKING:
-    from loguru import Logger
-
     from flexget.entry import Entry
     from flexget.task import Task
 
 with contextlib.suppress(ImportError):
     import asyncssh
-    from asyncssh import ConnectionLost, SFTPConnectionLost
 
 logger = logger.bind(name='sftp_upload')
+
+MAX_CONCURRENT_ENTRIES = 3
 
 
 class SFTPUpload:
@@ -56,7 +56,7 @@ class SFTPUpload:
 
     Example::
 
-      sftp_list:
+      sftp_upload:
           host: example.com
           username: Username
           private_key: /Users/username/.ssh/id_rsa
@@ -75,15 +75,7 @@ class SFTPUpload:
             'private_key_pass': {'type': 'string'},
             'to': {'type': 'string', 'default': '/'},
             'delete_origin': {'type': 'boolean', 'default': False},
-            'host_key': {
-                'type': 'object',
-                'properties': {
-                    'key_type': {'type': 'string'},
-                    'public_key': {'type': 'string'},
-                },
-                'required': ['key_type', 'public_key'],
-                'additionalProperties': False,
-            },
+            'host_key': HOST_KEY_SCHEMA,
             'socket_timeout_sec': {'type': 'integer', 'default': DEFAULT_SOCKET_TIMEOUT_SEC},
             'connection_tries': {'type': 'integer', 'default': DEFAULT_CONNECT_TRIES},
         },
@@ -95,113 +87,50 @@ class SFTPUpload:
     def on_task_output(cls, task: Task, config: dict) -> None:
         """Upload accepted entries to the specified SFTP server."""
         if task.accepted:
-            host_key = config.get('host_key')
-            sftp_config = SFTPConfig(
-                host=config['host'],
-                port=config['port'],
-                username=config['username'],
-                password=config.get('password'),
-                client_keys=config.get('private_key'),
-                passphrase=config.get('private_key_pass'),
-                key_type=host_key['key_type'] if host_key else None,
-                public_key=host_key['public_key'] if host_key else None,
-                login_timeout=config['socket_timeout_sec'],
-            )
-            sftp_manager = SFTPUploadManager(
-                sftp_config=sftp_config,
-                entries=task.accepted,
-                to=config['to'],
-                delete_origin=config['delete_origin'],
-                connection_tries=config['connection_tries'],
-                logger=logger,
-                max_concurrent_entry_requests=3,
-            )
-            asyncio.run(sftp_manager.run())
+            asyncio.run(cls._upload_entries(list(task.accepted), config))
 
+    @staticmethod
+    async def _upload_entries(entries: list[Entry], config: dict) -> None:
+        semaphore = asyncio.Semaphore(MAX_CONCURRENT_ENTRIES)
+        # Entries can have the same destination, those must not be written at the same time
+        locks: dict[PurePosixPath, asyncio.Lock] = defaultdict(asyncio.Lock)
 
-class SFTPUploadManager(SFTPManager):
-    def __init__(
-        self,
-        *,
-        sftp_config: SFTPConfig,
-        entries: list[Entry],
-        to: str,
-        delete_origin: bool,
-        connection_tries: int,
-        logger: Logger,
-        max_concurrent_entry_requests: int,
-    ):
-        super().__init__(
-            sftp_config=sftp_config,
-            connection_tries=connection_tries,
-            logger=logger,
-        )
-        self.queue = asyncio.Queue()
-        for item in entries:
-            self.queue.put_nowait(item)
-        self.to = to
-        self.delete_origin = delete_origin
-        self.max_concurrent_entry_requests = max_concurrent_entry_requests
-
-    async def run(self):
-        await self.connect()
-        await asyncio.gather(*[self.worker() for _ in range(self.max_concurrent_entry_requests)])
-        await self.disconnect()
-
-    async def worker(self):
-        while not self.queue.empty():
-            await self.ready.wait()
-            try:
-                entry = self.queue.get_nowait()
-            except asyncio.QueueEmpty:
-                break
-            if self.reconnect_failed:
-                entry.fail('All connection attempts failed')
-                break
-            local_path = entry.get('location')
-            if not local_path:
-                logger.error(
-                    'Entry {} does not have a "location" field, skipping.', entry['title']
-                )
+        async def upload_entry(entry: Entry) -> None:
+            if not entry.get('location'):
                 entry.fail('Missing location field')
-                continue
-            logger.debug('Uploading file: {}', local_path)
+                return
+            local_path = Path(entry['location'])
+            if local_path.is_dir():  # noqa: ASYNC240 Local and fast
+                logger.verbose('Skipping directory {}', local_path)
+                return
             try:
-                to = render_from_entry(self.to, entry)
+                to = render_from_entry(config['to'], entry)
             except RenderError as e:
-                logger.error('Could not render path: {}', self.to)
+                logger.error('Could not render path: {}', config['to'])
                 entry.fail(str(e))
-                continue
-            worker_version = self.connection_version
-            sftp = self.sftp
-            try:
-                await sftp.makedirs(to, exist_ok=True)
-                await sftp.put(
-                    local_path,
-                    PurePosixPath(to) / Path(local_path).name,
-                    preserve=True,
-                    recurse=True,
-                    follow_symlinks=True,
-                )
-            except (ConnectionLost, SFTPConnectionLost):
-                self.queue.put_nowait(entry)
-                await self.connect(worker_version)
-            except (OSError, asyncssh.Error) as e:
-                entry.fail(str(e))
-            else:
-                if self.delete_origin:
-                    delete(local_path)
+                return
+            remote_path = PurePosixPath(to) / local_path.name
+            async with locks[remote_path], semaphore:
+                logger.debug('Uploading file: {}', local_path)
+                try:
+                    await sftp.makedirs(to, exist_ok=True)
+                    await sftp.put(local_path, remote_path, follow_symlinks=True)
+                except (OSError, asyncssh.Error) as e:
+                    entry.fail(f'Failed to upload {local_path} ({e})')
+                    return
+            logger.verbose('Successfully uploaded {} to {}', local_path, remote_path)
+            if config['delete_origin']:
+                try:
+                    local_path.unlink()  # noqa: ASYNC240 Local and fast
+                except OSError as e:
+                    logger.warning('Failed to delete file {} ({})', local_path, e)
 
-
-def delete(path: str | Path) -> None:
-    path = Path(path)
-    if path.is_symlink():
-        delete(path.resolve(strict=True))
-        path.unlink()
-    elif path.is_dir():
-        shutil.rmtree(path)
-    elif path.is_file():
-        path.unlink()
+        async with sftp_session(
+            SFTPConfig.from_task_config(config),
+            socket_timeout_sec=config['socket_timeout_sec'],
+            connection_tries=config['connection_tries'],
+        ) as sftp:
+            await asyncio.gather(*[upload_entry(entry) for entry in entries])
 
 
 @event('plugin.register')

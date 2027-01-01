@@ -148,9 +148,6 @@ class TestSftpDownload:
         assert remote_file.exists(), '/target.mkv should not have been deleted.'
         assert not remote_link.exists(), 'file.mkv should have been deleted.'
 
-    @pytest.mark.skip(
-        reason='No attempt is made by the sftp_download plugin to remove the directories)'
-    )
     def test_sftp_download_dir_and_delete(
         self, execute_task, download_path: Path, sftp_fs: TestSFTPFileSystem
     ):
