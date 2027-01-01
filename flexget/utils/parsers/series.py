@@ -1,6 +1,7 @@
 import re
 from datetime import datetime, timedelta
 from string import capwords
+from typing import NamedTuple
 
 from dateutil.parser import parse as parsedate
 from loguru import logger
@@ -13,6 +14,66 @@ from flexget.utils.tools import ReList
 logger = logger.bind(name='seriesparser')
 
 ID_TYPES = ['ep', 'date', 'sequence', 'id']  # may also be 'special'
+
+
+class AnimeEpisode(NamedTuple):
+    season: int
+    episode: int
+    version: int | None
+
+
+_ANIME_SEASON = (
+    r'(?:\b(?:s|season)[\s_.]*(\d{1,2})|\b(\d{1,2})(?:st|nd|rd|th)[\s_.]+season)(?![^\W_])'
+)
+_ANIME_SEASON_RE = re.compile(_ANIME_SEASON, re.IGNORECASE)
+# 4 digit numbers are allowed for long running shows, but not when they look like a year
+_ANIME_NUMBER = (
+    r'(?P<episode>(?!(?:19|20)\d\d(?!\d))\d{1,4})(?:v(?P<version>\d))?'
+    r'(?P<unsupported>\.\d(?!\d)|(?:-|\s?~\s?)\d+(?:v\d)?|\s-\s\d+(?=\s*(?:[\[(]|$)))?(?![^\W_])'
+)
+_ANIME_EPISODE_RES = ReList([
+    # Number separated by a dash, eg. `S2 - 05`, `_-_05v2`
+    rf'(?:^|(?<=[\s_.)\]]))[-\u2013][\s_.]*{_ANIME_NUMBER}',
+    # Number directly after the series name or season, eg. `05`, `S2 05`
+    rf'^[\s_.]*(?:{_ANIME_SEASON}[\s_.]+)?(?!\d{{4}}){_ANIME_NUMBER}(?![\s_.-]*bits?\b)',
+])
+# Titles which use some other numbering (or are not regular episodes) before the matched number
+_ANIME_NOT_EPISODE_RE = re.compile(
+    TitleParser.re_not_in_word(
+        r'(?:s\d+[\s_.]*e\d+|\d+x\d+|(?:ep?|episode)[\s_.]*\d+|'
+        + '|'.join([*TitleParser.specials, 'specials', 'oad'])
+        + ')'
+    ),
+    re.IGNORECASE,
+)
+
+
+def parse_anime_episode(text: str, strict: bool = False) -> AnimeEpisode | None:
+    """Parse fansub style numbering, eg. `- 05`, `S2 - 05v2` or `2nd Season - 05`.
+
+    :param text: Title with everything up to the end of the series name removed.
+    :param strict: Do not allow anything except a season between series name and episode number.
+    :return: None if there is no such numbering, season is 1 when title does not have one.
+    :raises ValueError: If numbering is a batch of episodes (`01-12`) or a partial episode (`12.5`).
+    """
+    for regexp in _ANIME_EPISODE_RES:
+        match = regexp.search(text)
+        if not match:
+            continue
+        before = text[: match.start('episode')]
+        if _ANIME_NOT_EPISODE_RE.search(before):
+            return None
+        if strict and re.search(r'[^\W_]', _ANIME_SEASON_RE.sub('', before)):
+            return None
+        if match['unsupported']:
+            raise ValueError(f'`{match[0].strip()}` is not a single episode')
+        season = _ANIME_SEASON_RE.search(before)
+        return AnimeEpisode(
+            season=int(season[1] or season[2]) if season else 1,
+            episode=int(match['episode']),
+            version=int(match['version']) if match['version'] else None,
+        )
+    return None
 
 
 class SeriesParser(TitleParser):
@@ -110,7 +171,8 @@ class SeriesParser(TitleParser):
             guessed from data.
         :param list alternate_names: Other names for this series that should be allowed.
         :param string identified_by: What kind of episode numbering scheme is expected,
-            valid values are ep, date, sequence, id and auto (default).
+            valid values are ep, date, sequence, id, anime and auto (default).
+            Anime is ep with additional support for fansub style numbering, resulting id_type is ep.
         :param list name_regexps: Regexps for name matching or None (default),
             by default regexp is generated from name.
         :param list ep_regexps: Regexps detecting episode,season format.
@@ -341,7 +403,22 @@ class SeriesParser(TitleParser):
             else:
                 logger.trace('-> no luck with date_regexps')
 
-        if self.identified_by in ['ep', 'auto'] and not self.valid:
+        if self.identified_by == 'anime':
+            try:
+                anime_match = parse_anime_episode(self.data[name_end:], strict=self.strict_name)
+            except ValueError as e:
+                raise ParseWarning(self, f'`{self.data}`: {e}') from e
+            if anime_match:
+                self.season, self.episode, version = anime_match
+                if version:
+                    self.proper_count = version - 1
+                self.id = (self.season, self.episode)
+                self.id_type = 'ep'
+                self.valid = True
+                if not (self.special and self.prefer_specials):
+                    return
+
+        if self.identified_by in ['ep', 'anime', 'auto'] and not self.valid:
             ep_match = self.parse_episode(data_stripped)
             if ep_match:
                 # strict_name
@@ -380,6 +457,7 @@ class SeriesParser(TitleParser):
                 else:
                     logger.trace('-> no luck with ep_regexps')
 
+            # Anime is left out on purpose, `105` is episode 105 there, not S01E05
             if self.identified_by == 'ep' and not self.season_pack:
                 # we should be getting season, ep !
                 # try to look up idiotic numbering scheme 101,102,103,201,202

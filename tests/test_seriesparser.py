@@ -798,3 +798,86 @@ class TestSeriesParser:
         assert not s.season_pack
         assert s.season == 1
         assert s.episode == 1
+
+    @pytest.mark.parametrize(
+        ('title', 'season', 'episode', 'proper_count'),
+        [
+            ('Show Name - 05', 1, 5, 0),
+            ('Show Name 05', 1, 5, 0),
+            ('[Grp] Show Name - 05 [1080p][ABCD1234].mkv', 1, 5, 0),
+            ('[Grp]_Show_Name_-_05_[1080p].mkv', 1, 5, 0),
+            ('[Grp] Show Name - 05v2 [1080p].mkv', 1, 5, 1),
+            ('[Grp] Show Name - 1105 [1080p].mkv', 1, 1105, 0),
+            ('[Grp] Show Name S2 - 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name S2 - 05v2 [1080p].mkv', 2, 5, 1),
+            ('[Grp] Show Name S2 - 1105 [1080p].mkv', 2, 1105, 0),
+            ('[Grp] Show Name S2 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name Season2 - 01 [1080p].mkv', 2, 1, 0),
+            ('[Grp] Show Name Season 3 - 05 [1080p].mkv', 3, 5, 0),
+            ('[Grp] Show Name 2nd Season - 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name S2 Part 2 - 05 [1080p].mkv', 2, 5, 0),
+            ('Show Name 2024 - 05 1080p', 1, 5, 0),
+            ('Show Name - 02 - Extra Time [1080p]', 1, 2, 0),
+            # Regular numbering is supported as well
+            ('Show Name S02E05 1080p WEB', 2, 5, 0),
+            ('Show Name S02E05 - 24 Hours 1080p WEB', 2, 5, 0),
+            ('Show Name 2x05 720p', 2, 5, 0),
+            ('Show Name Season 2 Episode 5', 2, 5, 0),
+        ],
+    )
+    def test_anime_mode(self, parse_valid, title, season, episode, proper_count):
+        s = parse_valid('Show Name', title, identified_by='anime')
+        assert s.id_type == 'ep'
+        assert (s.season, s.episode) == (season, episode)
+        assert s.proper_count == proper_count
+        assert s.episodes == 1
+        assert not s.season_pack
+
+    @pytest.mark.parametrize(
+        'title',
+        ['Show Name S02 1080p BluRay', '[Grp] Show Name S2 [BD 1080p]', 'Show Name S02 10 bit'],
+    )
+    def test_anime_mode_season_pack(self, parse_valid, title):
+        s = parse_valid('Show Name', title, identified_by='anime')
+        assert s.season_pack
+        assert s.identifier == 'S02'
+
+    @pytest.mark.parametrize(
+        'title',
+        [
+            '[Grp] Show Name - 01-12 [1080p]',
+            '[Grp] Show Name - 01 ~ 12 [1080p]',
+            '[Grp] Show Name - 01 - 12 [1080p]',
+            '[Grp] Show Name (01-12) [1080p] [Batch]',
+            '[Grp] Show Name S2 - 01-12 [1080p]',
+            '[Grp] Show Name - 12.5 [1080p].mkv',
+            '[Grp] Show Name S2 - 12.5 [1080p].mkv',
+            'Show Name 1080p WEB',
+            'Show Name 2024 1080p WEB',
+        ],
+    )
+    def test_anime_mode_invalid(self, parse_invalid, title):
+        parse_invalid('Show Name', title, identified_by='anime')
+
+    @pytest.mark.parametrize(
+        'title',
+        [
+            'Show Name - OVA 2 [1080p]',
+            'Show Name OVA - 02 [1080p]',
+            'Show Name OAD - 02 [1080p]',
+            'Show Name Specials - 02 [1080p]',
+            'Show Name - Extra - 02 [1080p]',
+            'Show Name - Bonus - 02 [1080p]',
+            'Show Name Omake - 02 [1080p]',
+        ],
+    )
+    def test_anime_mode_special(self, parse, title):
+        """Specials must not be mistaken for regular episodes."""
+        s = parse(title, name='Show Name', identified_by='anime')
+        assert not s.valid or s.id_type == 'special'
+
+    def test_anime_mode_exact(self, parse_valid, parse_invalid):
+        kwargs = {'identified_by': 'anime', 'strict_name': True}
+        s = parse_valid('Show Name', '[Grp] Show Name 2nd Season - 05 [1080p]', **kwargs)
+        assert s.identifier == 'S02E05'
+        parse_invalid('Show Name', '[Grp] Show Name Other - 05 [1080p]', **kwargs)
