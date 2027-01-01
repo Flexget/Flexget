@@ -35,6 +35,12 @@ class TestNextSeriesEpisodes:
             series:
             - Test Series 1
             max_reruns: 0
+          test_next_series_episodes_anime:
+            next_series_episodes: yes
+            series:
+            - Test Series 1:
+                identified_by: anime
+            max_reruns: 0
           test_next_series_episodes_backfill_limit:
             next_series_episodes:
               backfill: yes
@@ -139,6 +145,11 @@ class TestNextSeriesEpisodes:
             'inject_series',
             options={'inject': [Entry(title=release_name, url='')]},
         )
+
+    def test_next_series_episodes_anime(self, execute_task):
+        self.inject_series(execute_task, 'Test Series 1 S02E01')
+        task = execute_task('test_next_series_episodes_anime')
+        assert [e['title'] for e in task.all_entries] == ['Test Series 1 S02E02']
 
     def test_next_series_episodes_backfill(self, execute_task):
         self.inject_series(execute_task, 'Test Series 1 S02E01')

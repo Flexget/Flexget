@@ -71,6 +71,15 @@ def clean_series(manager):
             session.commit()
 
 
+def get_db_identified_by(config):
+    """Return `identified_by` to store in database for series `config`.
+
+    Anime is only a way to parse titles, those episodes are regular `ep` episodes everywhere else.
+    """
+    identified_by = config.get('identified_by', 'auto')
+    return 'ep' if identified_by == 'anime' else identified_by
+
+
 def populate_entry_fields(entry, parser, config):
     """Populate all series_fields for given entry based on parser.
 
@@ -93,7 +102,7 @@ def populate_entry_fields(entry, parser, config):
     entry['proper_count'] = parser.proper_count
     entry['release_group'] = parser.group
     entry['season_pack'] = parser.season_pack
-    if parser.id_type in ['ep', 'anime']:
+    if parser.id_type == 'ep':
         entry['series_season'] = parser.season
         if not parser.season_pack:
             entry['series_episode'] = parser.episode
@@ -491,7 +500,7 @@ class FilterSeries(FilterSeriesBase):
                     logger.debug('adding series `{}` into db', series_name)
                     db_series = db.Series()
                     db_series.name = series_name
-                    db_series.identified_by = series_config.get('identified_by', 'auto')
+                    db_series.identified_by = get_db_identified_by(series_config)
                     session.add(db_series)
                     logger.debug('-> added `{}`', db_series)
                     session.flush()  # Flush to get an id on series before adding alternate names.
@@ -532,7 +541,7 @@ class FilterSeries(FilterSeriesBase):
 
                 # configuration always overrides everything
                 if series_config.get('identified_by', 'auto') != 'auto':
-                    db_series.identified_by = series_config['identified_by']
+                    db_series.identified_by = get_db_identified_by(series_config)
 
                 # if series doesn't have identified_by flag already set, calculate one now that new eps are added to db
                 auto_begin = False
@@ -542,20 +551,14 @@ class FilterSeries(FilterSeriesBase):
                         'identified_by set to `{}` based on series history',
                         db_series.identified_by,
                     )
-                    # Update begin only if locked into ep, anime, or seq mode
-                if db_series.identified_by in ['ep', 'anime', 'seq']:
-                    auto_begin = True
+                    # Update begin only if locked into ep or seq mode
+                    if db_series.identified_by in ['ep', 'seq']:
+                        auto_begin = True
 
                 # Remove begin episode if identified_by has now been set to a different type than begin ep
-                # Allow anime and ep modes to be considered compatible
-                begin_identified_by = db_series.begin.identified_by if db_series.begin else None
-                if (
-                    db_series.begin
-                    and db_series.identified_by not in ('auto', begin_identified_by)
-                    and not {db_series.identified_by, begin_identified_by}.issubset({
-                        'ep',
-                        'anime',
-                    })
+                if db_series.begin and db_series.identified_by not in (
+                    'auto',
+                    db_series.begin.identified_by,
                 ):
                     logger.warning(
                         'Removing begin episode for {} ({}) because it does not match the identified_by type for series ({})',
@@ -571,15 +574,23 @@ class FilterSeries(FilterSeriesBase):
                     latest: db.Episode = db.get_latest_release(entity.series)
                     ep_id = None
                     if latest:
-                        if db_series.identified_by in ['ep', 'anime']:
+                        if db_series.identified_by == 'ep':
                             ep_id = f'S{latest.season}E01'
                         else:
                             ep_id = latest.identifier
                         logger.verbose(
                             f'Defaulting series `{series_name}` begin to start of current season `{ep_id}`'
                         )
-                    # Only set begin episode if we have actual episodes in the database
-                    # Don't set virtual begin episodes like S01E01 when no episodes exist yet
+                    else:
+                        if db_series.identified_by == 'ep':
+                            ep_id = 'S01E01'
+                        elif db_series.identified_by == 'sequence':
+                            ep_id = '01'
+                        if ep_id is not None:
+                            logger.verbose(
+                                f'Defaulting series `{series_name}` begin to best guess `{ep_id}`'
+                            )
+
                     if ep_id is not None:
                         db.set_series_begin(entity.series, ep_id)
 
@@ -791,7 +802,7 @@ class FilterSeries(FilterSeriesBase):
             logger.debug('best entity is: `{}`', best['title'])
 
             # episode tracking. used only with season and sequence based series
-            if entity.identified_by in ['ep', 'anime', 'sequence']:
+            if entity.identified_by in ['ep', 'sequence']:
                 logger.debug('{} tracking -->', '-' * 20)
                 if self.process_entity_tracking(
                     entity,
@@ -935,7 +946,7 @@ class FilterSeries(FilterSeriesBase):
             begin = db.Episode()
             begin.identified_by = latest.identified_by
             begin.number = 1
-            if begin.identified_by in ['ep', 'anime']:
+            if begin.identified_by == 'ep':
                 begin.season = 1
                 begin.identifier = 'S01E01'
                 logger.verbose('Series begin is unknown, defaulting to ep S01E01')
@@ -991,16 +1002,10 @@ class FilterSeries(FilterSeriesBase):
             return True
 
         # TODO: should not be in tracking ?
-        # Allow anime and ep modes to be considered compatible
-        series_mode = entity.series.identified_by
-        entity_mode = entity.identified_by
-        if series_mode not in (entity_mode, 'auto') and not {series_mode, entity_mode}.issubset({
-            'ep',
-            'anime',
-        }):
+        if entity.series.identified_by not in (entity.identified_by, 'auto'):
             for entry in entries:
                 entry.reject(
-                    f"Episode `{{entity.identifier}}` doesn't match series format `{series_mode}`. "
+                    f"Episode `{{entity.identifier}}` doesn't match series format `{entity.series.identified_by}`. "
                 )
             return None
         return None
@@ -1203,7 +1208,7 @@ class SeriesDBManager(FilterSeriesBase):
                     add_series_tasks[db_series.id] = series_task
 
                 if series_config.get('identified_by', 'auto') != 'auto':
-                    db_series.identified_by = series_config['identified_by']
+                    db_series.identified_by = get_db_identified_by(series_config)
                 # Set the begin episode
                 if series_config.get('begin'):
                     try:

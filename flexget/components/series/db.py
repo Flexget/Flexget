@@ -353,11 +353,7 @@ class Episode(Base):
         if not isinstance(other, Episode):
             logger.error('Cannot compare Episode with {}', other)
             return NotImplemented
-        # Allow comparing anime and ep modes since they're equivalent
-        if self.identified_by != other.identified_by and not {
-            self.identified_by,
-            other.identified_by,
-        }.issubset({'ep', 'anime'}):
+        if self.identified_by != other.identified_by:
             logger.error(
                 'Cannot compare {} identifier with {}', self.identified_by, other.identified_by
             )
@@ -374,17 +370,13 @@ class Episode(Base):
                 bad_ep = other if other.identified_by is None else self
                 logger.error('cannot compare episode without an identifier type: {}', bad_ep)
                 return False
-            # Allow comparing anime and ep modes since they're equivalent
-            if self.identified_by != other.identified_by and not {
-                self.identified_by,
-                other.identified_by,
-            }.issubset({'ep', 'anime'}):
+            if self.identified_by != other.identified_by:
                 if self.identified_by == 'special':
                     logger.trace('Comparing special episode')
                     return False
                 logger.error('cannot compare {} with {}', self.identified_by, other.identified_by)
                 return NotImplemented
-            if self.identified_by in ['ep', 'anime', 'sequence']:
+            if self.identified_by in ['ep', 'sequence']:
                 logger.trace('comparing {} and {}', self, other)
                 return self.season < other.season or (
                     self.season == other.season and self.number < other.number
@@ -661,9 +653,7 @@ def upgrade(ver: int | None, session: Session) -> int:
         # This action retroactively marks 'ep' mode for all episodes where the series is already in 'ep' mode.
         series_table = table_schema('series', session)
         ep_table = table_schema('series_episodes', session)
-        ep_mode_series = select(series_table.c.id).where(
-            series_table.c.identified_by.in_(['ep', 'anime'])
-        )
+        ep_mode_series = select(series_table.c.id).where(series_table.c.identified_by == 'ep')
         where_clause = and_(
             ep_table.c.series_id.in_(ep_mode_series),
             ep_table.c.season.is_not(None),
@@ -1007,11 +997,6 @@ def auto_identified_by(series: Series) -> str:
     # we are only considering episodes that we know the type of (parsed with new parser)
     type_totals.pop(None, None)
     type_totals.pop('special', None)
-
-    # Treat anime mode as ep mode for auto-detection purposes
-    if 'anime' in type_totals:
-        type_totals['ep'] = type_totals.get('ep', 0) + type_totals['anime']
-        del type_totals['anime']
     if not type_totals:
         return 'auto'
     logger.debug('{} episode type totals: {!r}', series.name, type_totals)
@@ -1162,7 +1147,7 @@ def new_eps_after(series: Series, since_ep: Episode, session: Session) -> tuple[
     :param since_ep: Episode instance
     """
     series_eps = session.query(Episode).join(Episode.series).filter(Series.id == series.id)
-    if series.identified_by in ['ep', 'anime']:
+    if series.identified_by == 'ep':
         if since_ep.season is None or since_ep.number is None:
             logger.debug(
                 'new_eps_after for `{}` falling back to timestamp because latest dl in non-ep format',
@@ -1170,7 +1155,7 @@ def new_eps_after(series: Series, since_ep: Episode, session: Session) -> tuple[
             )
             return series_eps.filter(Episode.first_seen > since_ep.first_seen).count(), 'eps'
         count = series_eps.filter(
-            (Episode.identified_by.in_(['ep', 'anime']))
+            (Episode.identified_by == 'ep')
             & (
                 ((Episode.season == since_ep.season) & (Episode.number > since_ep.number))
                 | (Episode.season > since_ep.season)
@@ -1210,25 +1195,15 @@ def set_series_begin(series: Series, ep_id: str | int) -> tuple[str, str]:
     # TODO: use some method of series parser to do the identifier parsing
     session = Session.object_session(series)
     identified_by, entity_type = parse_episode_identifier(ep_id, identify_season=True)
-    if identified_by in ['ep', 'anime']:
+    if identified_by == 'ep':
         ep_id = ep_id.upper()
         if entity_type == 'season':
             ep_id += 'E01'
-    # For anime mode, treat it as equivalent to ep mode for validation
-    if (
-        series.identified_by not in ['auto', '', None]
-        and identified_by != series.identified_by
-        and not (series.identified_by == 'anime' and identified_by == 'ep')
-    ):
+    if series.identified_by not in ['auto', '', None] and identified_by != series.identified_by:
         raise ValueError(
             f'Series `{series.name}` `begin` value `{ep_id}` does not match identifier type for identified_by `{series.identified_by}`'
         )
-    # Don't change anime mode to ep mode
-    if series.identified_by not in ['auto', '', None]:
-        # Keep the existing identified_by if it's already set and not auto
-        pass
-    else:
-        series.identified_by = identified_by
+    series.identified_by = identified_by
     episode = (
         session
         .query(Episode)
@@ -1241,12 +1216,8 @@ def set_series_begin(series: Series, ep_id: str | int) -> tuple[str, str]:
         # TODO: Don't duplicate code from self.store method
         episode = Episode()
         episode.identifier = ep_id
-        # Use series identified_by for anime mode, since parse_episode_identifier returns 'ep' for S01E01
-        if series.identified_by == 'anime' and identified_by == 'ep':
-            episode.identified_by = 'anime'
-        else:
-            episode.identified_by = identified_by
-        if identified_by in ['ep', 'anime']:
+        episode.identified_by = identified_by
+        if identified_by == 'ep':
             match = re.match(r'S(\d+)E(\d+)', ep_id)
             episode.season = int(match.group(1))
             episode.number = int(match.group(2))
@@ -1433,7 +1404,7 @@ def show_episodes(
             if descending
             else episodes.order_by(Episode.number)
         )
-    elif series.identified_by in ['ep', 'anime']:
+    elif series.identified_by == 'ep':
         episodes = (
             episodes.order_by(Episode.season.desc(), Episode.number.desc())
             if descending
@@ -1493,11 +1464,7 @@ def store_parser(
                 logger.debug('adding season `{}` into series `{}`', identifier, parser.name)
                 season = Season()
                 season.identifier = identifier
-                # Use series identified_by for anime mode seasons created from ep parsing
-                if series.identified_by == 'anime' and parser.id_type == 'ep':
-                    season.identified_by = 'anime'
-                else:
-                    season.identified_by = parser.id_type
+                season.identified_by = parser.id_type
                 season.season = parser.season
                 series.seasons.append(season)
                 logger.debug('-> added season `{}`', season)
@@ -1523,13 +1490,9 @@ def store_parser(
                 logger.debug('adding episode `{}` into series `{}`', identifier, parser.name)
                 episode = Episode()
                 episode.identifier = identifier
-                # Use series identified_by for anime mode episodes created from ep parsing
-                if series.identified_by == 'anime' and parser.id_type == 'ep':
-                    episode.identified_by = 'anime'
-                else:
-                    episode.identified_by = parser.id_type
+                episode.identified_by = parser.id_type
                 # if episodic format
-                if parser.id_type in ['ep', 'anime']:
+                if parser.id_type == 'ep':
                     episode.season = parser.season
                     episode.number = parser.episode + ix
                 elif parser.id_type == 'sequence':

@@ -10,6 +10,7 @@ from flexget import plugin
 from flexget.event import event
 from flexget.utils import qualities
 from flexget.utils.parsers.generic import ParseWarning, default_ignore_prefixes, name_to_re
+from flexget.utils.parsers.series import parse_anime_episode
 from flexget.utils.tools import ReList
 
 from .parser_common import MovieParseResult, SeriesParseResult
@@ -88,7 +89,7 @@ class ParserGuessit:
             'allowed_countries': ['us', 'uk', 'gb'],
             'single_value': True,
         }
-        options['episode_prefer_number'] = options.get('identified_by') != 'ep'
+        options['episode_prefer_number'] = options.get('identified_by') not in ('ep', 'anime')
         if options.get('allow_groups'):
             options['expected_group'] = options['allow_groups']
         if 'date_yearfirst' in options:
@@ -228,10 +229,22 @@ class ParserGuessit:
             logger.warning('Parsing {} with guessit failed. Most likely a unicode error.', data)
             return SeriesParseResult(data=data, valid=False)
 
-        if guess_result.get('type') != 'episode':
+        name = kwargs.get('name')
+        name_end = self._find_name_end(data, guessit_options) if name else 0
+        identified_by = kwargs.get('identified_by', 'auto')
+        anime_match = None
+        if identified_by == 'anime' and name_end:
+            try:
+                anime_match = parse_anime_episode(
+                    data[name_end:], strict=bool(kwargs.get('strict_name'))
+                )
+            except ValueError as e:
+                logger.debug('Not parsing `{}`: {}', data, e)
+                return SeriesParseResult(data=data, valid=False)
+
+        if guess_result.get('type') != 'episode' and not anime_match:
             valid = False
 
-        name = kwargs.get('name')
         country = str(guess_result.get('country', ''))
         if not name:
             name = guess_result.get('title', '')
@@ -260,12 +273,10 @@ class ParserGuessit:
                         continue
                     break
             # Check the name doesn't end mid-word (guessit might put the border before or after the space after title)
-            if (
-                data[title_end - 1].isalnum() and len(data) <= title_end
-            ) or not self._is_valid_name(data, guessit_options=guessit_options):
+            if (data[title_end - 1].isalnum() and len(data) <= title_end) or not name_end:
                 valid = False
             # If we are in exact mode, make sure there is nothing after the title
-            if kwargs.get('strict_name'):
+            if kwargs.get('strict_name') and not anime_match:
                 post_title = sys.maxsize
                 for match_type, matches in guess_result.matches.items():
                     if match_type in ['season', 'episode', 'date', 'regexpId']:
@@ -316,58 +327,28 @@ class ParserGuessit:
             v.lower() == 'special' for v in guess_result.values_list.get('episode_details', [])
         )
 
-        identified_by = kwargs.get('identified_by', 'auto')
-
         if 'episode' not in guess_result.values_list:
             episodes = len(guess_result.values_list.get('part', []))
-            # For anime mode, check if we have episode_title with numeric values
-            if (
-                episodes == 0
-                and identified_by in ['anime', 'auto']
-                and 'episode_title' in guess_result.values_list
-            ):
-                episode_title_values = guess_result.values_list.get('episode_title', [])
-                # Count numeric episode titles as episodes
-                episodes = sum(1 for et in episode_title_values if str(et).isdigit())
-            # For anime mode, also check if we can extract episode from misidentified seasons
-            if (
-                episodes == 0
-                and identified_by in ['anime', 'auto']
-                and 'season' in guess_result.values_list
-            ):
-                season_values = guess_result.values_list.get('season', [])
-                if len(season_values) >= 2:
-                    episodes = 1  # We have one episode derived from season parsing
         else:
             episodes = len(guess_result.values_list['episode'])
 
-        if episodes > 3:
+        if anime_match:
+            # Guessit does not reliably understand this numbering, don't use any of its results
+            season, episode, version = anime_match
+            episodes = 1
+            if version:
+                proper_count = max(proper_count, version - 1)
+        elif episodes > 3 or len(guess_result.values_list.get('season', [])) > 1:
             valid = False
-        if 'season' in guess_result.values_list and len(guess_result.values_list['season']) > 1:
-            # Multiple seasons usually indicate a false positive
-            # Only allow this in very specific anime patterns
-            if not (identified_by in ['anime', 'auto'] and self._looks_like_anime(data)):
-                valid = False
-            # Even for anime patterns, be more restrictive about multiple seasons
-            if identified_by in ['anime', 'auto']:
-                # Check if this looks like a legitimate anime pattern or just a false positive
-                if not self._looks_like_anime(data):
-                    valid = False
-
-        # Additional check for titles that look like they're describing multiple seasons
-        # rather than being actual series episodes
-        # Skip this check for anime mode
-        if not (identified_by in ['anime', 'auto'] and self._looks_like_anime(data)):
-            if self._looks_like_season_description(data):
-                valid = False
         if disc is not None:
             # Disc's are not supported
             valid = False
+
         identifier_type, identifier, season_pack = None, None, False
         if identified_by in ['date', 'auto'] and date:
             identifier_type = 'date'
             identifier = date
-        if not identifier_type and identified_by in ['ep', 'auto']:
+        if not identifier_type and identified_by in ['ep', 'anime', 'auto']:
             if episode is not None:
                 if season is None and kwargs.get('allow_seasonless', True):
                     if 'part' in guess_result:
@@ -387,71 +368,7 @@ class ParserGuessit:
                 identifier_type = 'ep'
                 identifier = (season, 0)
 
-        # Check anime mode (hybrid of sequence and ep)
-        if identified_by == 'anime':
-            # In anime mode, episode might be in episode_title field (e.g., "S2 - 01")
-            anime_episode = episode
-            anime_season = season
-
-            if anime_episode is None and 'episode_title' in guess_result:
-                episode_title = guess_result.get('episode_title', '')
-                # Check if episode_title is a numeric episode number
-                if episode_title.isdigit():
-                    anime_episode = int(episode_title)
-
-            # Handle cases where GuessIt misparses "Season 3 - 05" as multiple seasons
-            if (
-                anime_episode is None
-                and isinstance(season, int)
-                and 'season' in guess_result.values_list
-            ):
-                season_values = guess_result.values_list['season']
-                if len(season_values) >= 2:
-                    # Use first value as season, last value as episode
-                    anime_season = season_values[0]
-                    anime_episode = season_values[-1]
-
-            if anime_episode is not None:
-                # For anime mode, treat simple episode numbers as season 1 episodes
-                if anime_season is None:
-                    anime_season = 1
-                identifier_type = 'anime'
-                identifier = (anime_season, anime_episode)
-                # In anime mode, if we have both season and episode, it's not a season pack
-                season_pack = False
-        elif identified_by == 'auto' and self._looks_like_anime(data):
-            # For auto mode, only try anime parsing if there are strong anime indicators
-            # In anime mode, episode might be in episode_title field (e.g., "S2 - 01")
-            anime_episode = episode
-            anime_season = season
-
-            if anime_episode is None and 'episode_title' in guess_result:
-                episode_title = guess_result.get('episode_title', '')
-                # Check if episode_title is a numeric episode number
-                if episode_title.isdigit():
-                    anime_episode = int(episode_title)
-
-            # Handle cases where GuessIt misparses "Season 3 - 05" as multiple seasons
-            if (
-                anime_episode is None
-                and isinstance(season, int)
-                and 'season' in guess_result.values_list
-            ):
-                season_values = guess_result.values_list['season']
-                if len(season_values) >= 2:
-                    # Use first value as season, last value as episode
-                    anime_season = season_values[0]
-                    anime_episode = season_values[-1]
-
-            if anime_episode is not None:
-                # For anime mode, treat simple episode numbers as season 1 episodes
-                if anime_season is None:
-                    anime_season = 1
-                identifier_type = 'anime'
-                identifier = (anime_season, anime_episode)
-                # In anime mode, if we have both season and episode, it's not a season pack
-                season_pack = False
-        elif (
+        if (
             not identifier_type
             and identified_by in ['id', 'auto']
             and guess_result.matches['regexpId']
@@ -491,10 +408,8 @@ class ParserGuessit:
         return parsed
 
     # TODO: The following functions are sort of legacy. No idea if they should be changed.
-    def _is_valid_name(self, data, guessit_options):
-        if not guessit_options.get('name'):
-            return True
-        # name end position
+    def _find_name_end(self, data, guessit_options):
+        """Return end position of the series name in data, 0 if name does not match."""
         name_end = 0
 
         # regexp name matching
@@ -523,8 +438,7 @@ class ParserGuessit:
                 [regexp.pattern for regexp in name_regexps],
                 data,
             )
-            return False
-        return True
+        return name_end
 
     def _is_valid_groups(self, group, allow_groups):
         if not allow_groups:
@@ -537,40 +451,6 @@ class ParserGuessit:
             return any(g.lower() in normalized_allow_groups for g in group)
 
         return group.lower() in normalized_allow_groups
-
-    def _looks_like_anime(self, data):
-        """Check if the title looks like it could be anime based on common patterns."""
-        data_lower = data.lower()
-        # Common anime patterns that might have "Season X - Y" format
-        anime_patterns = [
-            r'season\s+\d+\s*[-–]\s*\d+',  # "Season 3 - 05"
-            r'seasons\s+\d+\s*[-–]\s*\d+',  # "Seasons 4-10"
-            r's\d+\s*[-–]\s*\d+',  # "S3 - 05"
-            r'\d+\s*[-–]\s*\d+',  # "3 - 05"
-        ]
-        import re
-
-        for pattern in anime_patterns:
-            if re.search(pattern, data_lower):
-                return True
-        return False
-
-    def _looks_like_season_description(self, data):
-        """Check if the title looks like it's describing multiple seasons rather than being a series episode."""
-        data_lower = data.lower()
-        # Patterns that indicate this is a description of multiple seasons, not a series episode
-        season_description_patterns = [
-            r'seasons?\s+\d+\s*[-–]\s*\d+',  # "Seasons 4-10", "Season 1-5"
-            r'seasons?\s+\d+\s*&\s*\d+',  # "Seasons 1 & 2"
-            r'seasons?\s+\d+\s*through\s*\d+',  # "Seasons 1 through 5"
-            r'seasons?\s+\d+\s*to\s*\d+',  # "Seasons 1 to 5"
-        ]
-        import re
-
-        for pattern in season_description_patterns:
-            if re.search(pattern, data_lower):
-                return True
-        return False
 
 
 @event('plugin.register')

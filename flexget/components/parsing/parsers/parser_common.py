@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 logger = logger.bind(name='parser')
 
-SERIES_ID_TYPES = ['ep', 'date', 'sequence', 'id', 'anime']
+SERIES_ID_TYPES = ['ep', 'date', 'sequence', 'id']
 
 
 def clean_value(name: str) -> str:
@@ -140,7 +140,7 @@ class SeriesParseResult:
     @property
     def season(self) -> int | None:
         match self.id_type:
-            case 'ep' | 'anime':
+            case 'ep':
                 return self.id[0]
             case 'date':
                 return self.id.year
@@ -151,7 +151,7 @@ class SeriesParseResult:
 
     @property
     def episode(self) -> int | None:
-        if self.id_type in ['ep', 'anime']:
+        if self.id_type == 'ep':
             return self.id[1]
         if self.id_type == 'sequence':
             return self.id
@@ -160,10 +160,10 @@ class SeriesParseResult:
     @property
     def identifiers(self) -> list[str]:
         """Return all identifiers this parser represents. (for packs)."""
-        # Currently 'ep' and 'anime' are the only id types that support packs
+        # Currently 'ep' is the only id type that supports packs
         if not self.valid:
             raise RuntimeError('Series flagged invalid')
-        if self.id_type in ['ep', 'anime']:
+        if self.id_type == 'ep':
             return (
                 [f'S{self.season:02d}']
                 if self.season_pack
@@ -186,10 +186,10 @@ class SeriesParseResult:
     @property
     def pack_identifier(self) -> str:
         """Return a combined identifier for the whole pack if this has more than one episode."""
-        # Currently only supports ep and anime modes
+        # Currently only supports ep mode
         return (
             f'S{self.season:02d}E{self.episode:02d}-E{self.episode + self.episodes - 1:02d}'
-            if self.id_type in ['ep', 'anime'] and self.episodes > 1
+            if self.id_type == 'ep' and self.episodes > 1
             else self.identifier
         )
 

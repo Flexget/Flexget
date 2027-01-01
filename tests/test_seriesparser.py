@@ -779,78 +779,73 @@ class TestSeriesParser:
         assert s.season == 1
         assert s.episode == 1
 
-    def test_anime_mode_basic(self, parse):
-        """SeriesParser: anime mode basic parsing."""
-        # Test simple episode format (defaults to season 1)
-        s = parse(name='Anime Series', data='Anime Series - 01', identified_by='anime')
-        assert s.valid, 'anime mode should parse simple episode format'
-        assert s.id_type == 'anime'
-        assert s.season == 1, 'should default to season 1 for simple format'
-        assert s.episode == 1
-        assert s.identifier == 'S01E01', 'should store as S01E01 string'
+    @pytest.mark.parametrize(
+        ('title', 'season', 'episode', 'proper_count'),
+        [
+            ('Show Name - 05', 1, 5, 0),
+            ('Show Name 05', 1, 5, 0),
+            ('[Grp] Show Name - 05 [1080p][ABCD1234].mkv', 1, 5, 0),
+            ('[Grp]_Show_Name_-_05_[1080p].mkv', 1, 5, 0),
+            ('[Grp] Show Name - 05v2 [1080p].mkv', 1, 5, 1),
+            ('[Grp] Show Name - 1105 [1080p].mkv', 1, 1105, 0),
+            ('[Grp] Show Name S2 - 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name S2 - 05v2 [1080p].mkv', 2, 5, 1),
+            ('[Grp] Show Name S2 - 1105 [1080p].mkv', 2, 1105, 0),
+            ('[Grp] Show Name S2 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name Season2 - 01 [1080p].mkv', 2, 1, 0),
+            ('[Grp] Show Name Season 3 - 05 [1080p].mkv', 3, 5, 0),
+            ('[Grp] Show Name 2nd Season - 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name S2 Part 2 - 05 [1080p].mkv', 2, 5, 0),
+            ('Show Name 2024 - 05 1080p', 1, 5, 0),
+            # Regular numbering is supported as well
+            ('Show Name S02E05 1080p WEB', 2, 5, 0),
+            ('Show Name S02E05 - 24 Hours 1080p WEB', 2, 5, 0),
+            ('Show Name 2x05 720p', 2, 5, 0),
+            ('Show Name Season 2 Episode 5', 2, 5, 0),
+        ],
+    )
+    def test_anime_mode(self, parse_valid, title, season, episode, proper_count):
+        s = parse_valid('Show Name', title, identified_by='anime')
+        assert s.id_type == 'ep'
+        assert (s.season, s.episode) == (season, episode)
+        assert s.proper_count == proper_count
+        assert s.episodes == 1
+        assert not s.season_pack
 
-    def test_anime_mode_season_episode(self, parse):
-        """SeriesParser: anime mode with explicit season."""
-        # Test season + episode format
-        s = parse(name='Anime Series', data='Anime Series S2 - 01', identified_by='anime')
-        assert s.valid, 'anime mode should parse season + episode format'
-        assert s.id_type == 'anime'
-        assert s.season == 2
-        assert s.episode == 1
-        assert s.identifier == 'S02E01'
+    @pytest.mark.parametrize(
+        'title',
+        ['Show Name S02 1080p BluRay', '[Grp] Show Name S2 [BD 1080p]', 'Show Name S02 10 bit'],
+    )
+    def test_anime_mode_season_pack(self, parse_valid, title):
+        s = parse_valid('Show Name', title, identified_by='anime')
+        assert s.season_pack
+        assert s.identifier == 'S02'
 
-        # Test alternative season format
-        s = parse(name='Anime Series', data='Anime Series Season2 - 01', identified_by='anime')
-        assert s.valid, 'anime mode should parse Season2 format'
-        assert s.id_type == 'anime'
-        assert s.season == 2
-        assert s.episode == 1
+    @pytest.mark.parametrize(
+        'title',
+        [
+            '[Grp] Show Name - 01-12 [1080p]',
+            '[Grp] Show Name - 01 ~ 12 [1080p]',
+            '[Grp] Show Name - 01 - 12 [1080p]',
+            '[Grp] Show Name (01-12) [1080p] [Batch]',
+            '[Grp] Show Name S2 - 01-12 [1080p]',
+            '[Grp] Show Name - 12.5 [1080p].mkv',
+            '[Grp] Show Name S2 - 12.5 [1080p].mkv',
+            'Show Name 1080p WEB',
+            'Show Name 2024 1080p WEB',
+        ],
+    )
+    def test_anime_mode_invalid(self, parse_invalid, title):
+        parse_invalid('Show Name', title, identified_by='anime')
 
-        # Test season with space
-        s = parse(name='Anime Series', data='Anime Series Season 3 - 05', identified_by='anime')
-        assert s.valid, 'anime mode should parse Season 3 format'
-        assert s.id_type == 'anime'
-        assert s.season == 3
-        assert s.episode == 5
+    @pytest.mark.parametrize('title', ['Show Name - OVA 2 [1080p]', 'Show Name OVA - 02 [1080p]'])
+    def test_anime_mode_special(self, parse, title):
+        """Specials must not be mistaken for regular episodes."""
+        s = parse(title, name='Show Name', identified_by='anime')
+        assert not s.valid or s.id_type == 'special'
 
-    def test_anime_mode_auto_detection(self, parse):
-        """SeriesParser: anime mode auto-detection."""
-        # Test that anime mode works with auto
-        s = parse(name='Anime Series', data='Anime Series - 01', identified_by='auto')
-        # This should work if anime mode is properly integrated
-        # The exact behavior depends on the parser implementation
-        assert s.valid, 'auto mode should handle anime-style titles'
-
-    def test_anime_mode_properties(self, parse):
-        """SeriesParser: anime mode properties work correctly."""
-        s = parse(name='Anime Series', data='Anime Series S2 - 01', identified_by='anime')
-        assert s.valid
-
-        # Test that season and episode properties work
-        assert s.season == 2
-        assert s.episode == 1
-
-        # Test that identifiers work correctly
-        assert 'S02E01' in s.identifiers
-        assert s.identifier == 'S02E01'
-
-        # Test pack identifier
-        assert s.pack_identifier == 'S02E01'
-
-    def test_anime_mode_various_formats(self, parse):
-        """SeriesParser: anime mode handles various title formats."""
-        test_cases = [
-            ('Anime Series - 01', 1, 1),  # Simple format
-            ('Anime Series - 12', 1, 12),  # Simple format, episode 12
-            ('Anime Series S2 - 01', 2, 1),  # S2 format
-            ('Anime Series S3 - 05', 3, 5),  # S3 format
-            ('Anime Series Season2 - 01', 2, 1),  # Season2 format
-            ('Anime Series Season 4 - 10', 4, 10),  # Season 4 format
-        ]
-
-        for title, expected_season, expected_episode in test_cases:
-            s = parse(name='Anime Series', data=title, identified_by='anime')
-            assert s.valid, f'Failed to parse: {title}'
-            assert s.id_type == 'anime', f'Wrong id_type for: {title}'
-            assert s.season == expected_season, f'Wrong season for: {title}'
-            assert s.episode == expected_episode, f'Wrong episode for: {title}'
+    def test_anime_mode_exact(self, parse_valid, parse_invalid):
+        kwargs = {'identified_by': 'anime', 'strict_name': True}
+        s = parse_valid('Show Name', '[Grp] Show Name 2nd Season - 05 [1080p]', **kwargs)
+        assert s.identifier == 'S02E05'
+        parse_invalid('Show Name', '[Grp] Show Name Other - 05 [1080p]', **kwargs)
