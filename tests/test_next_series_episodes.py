@@ -41,6 +41,21 @@ class TestNextSeriesEpisodes:
             - Test Series 1:
                 identified_by: anime
             max_reruns: 0
+          test_next_series_episodes_anime_options:
+            next_series_episodes:
+              include_quality: no
+            series:
+            - Test Series 1:
+                identified_by: anime
+                alternate_name: Other Name
+                quality: 1080p
+            max_reruns: 0
+          test_next_series_episodes_anime_rerun:
+            next_series_episodes: yes
+            series:
+            - Test Series 1:
+                identified_by: anime
+            max_reruns: 1
           test_next_series_episodes_backfill_limit:
             next_series_episodes:
               backfill: yes
@@ -150,6 +165,30 @@ class TestNextSeriesEpisodes:
         self.inject_series(execute_task, 'Test Series 1 S02E01')
         task = execute_task('test_next_series_episodes_anime')
         assert [e['title'] for e in task.all_entries] == ['Test Series 1 S02E02']
+        assert task.all_entries[0]['search_strings'] == [
+            'Test Series 1 S02E02',
+            'Test Series 1 2x02',
+            'Test Series 1 S2 02',
+        ]
+
+    def test_next_series_episodes_anime_options(self, execute_task):
+        self.inject_series(execute_task, 'Test Series 1 S01E01')
+        task = execute_task('test_next_series_episodes_anime_options')
+        assert task.all_entries[0]['search_strings'] == [
+            'Test Series 1 S01E02',
+            'Test Series 1 1x02',
+            'Test Series 1 02',
+            'Other Name S01E02',
+            'Other Name 1x02',
+            'Other Name 02',
+        ]
+
+    def test_next_series_episodes_anime_rerun(self, execute_task):
+        self.inject_series(execute_task, 'Test Series 1 S01E01')
+        task = execute_task('test_next_series_episodes_anime_rerun')
+        # Every found episode is accepted, so the rerun looks for the one after it
+        assert task._rerun_count == 1
+        assert 'Test Series 1 03' in task.all_entries[0]['search_strings']
 
     def test_next_series_episodes_backfill(self, execute_task):
         self.inject_series(execute_task, 'Test Series 1 S02E01')
