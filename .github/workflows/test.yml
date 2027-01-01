@@ -19,7 +19,17 @@ jobs:
     strategy:
       matrix:
         python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
-        operating-system: [windows-latest, macos-latest, ubuntu-latest]
+        # macOS runners are scarce, and a job that never gets one blocks the merge.
+        # Skip macOS in the merge queue, as it has already run on the PR.
+        operating-system: ${{ fromJSON(github.event_name == 'merge_group' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "macos-latest", "ubuntu-latest"]') }}
+        # Only test the oldest and newest Python on macOS.
+        exclude:
+          - operating-system: macos-latest
+            python-version: '3.12'
+          - operating-system: macos-latest
+            python-version: '3.13'
+          - operating-system: macos-latest
+            python-version: '3.14'
       fail-fast: false
     env:
       VCR_RECORD_MODE: none
