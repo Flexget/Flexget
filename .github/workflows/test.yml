@@ -4,23 +4,32 @@ on:
   push:
     branches:
       - develop
-  pull_request:
-  merge_group:
+  workflow_call:
 permissions: {}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.number || github.ref || github.run_id }}
+  group: test-${{ github.event.number || github.ref || github.run_id }}
   cancel-in-progress: true
 env:
-  UV_VERSION: 0.12.13 # renovate: datasource=pypi depName=uv
+  UV_VERSION: 0.14.0 # renovate: datasource=pypi depName=uv
 jobs:
   tests:
-    name: Run Tests
+    name: py${{ matrix.python-version }} ${{ matrix.operating-system }}
     if: github.actor != 'github-merge-queue[bot]'
     runs-on: ${{ matrix.operating-system }}
     strategy:
       matrix:
         python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
-        operating-system: [windows-latest, macos-latest, ubuntu-latest]
+        # macOS runners are scarce, and a job that never gets one blocks the merge.
+        # Skip macOS in the merge queue, as it has already run on the PR.
+        operating-system: ${{ fromJSON(github.event_name == 'merge_group' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "macos-latest", "ubuntu-latest"]') }}
+        # Only test the oldest and newest Python on macOS.
+        exclude:
+          - operating-system: macos-latest
+            python-version: '3.12'
+          - operating-system: macos-latest
+            python-version: '3.13'
+          - operating-system: macos-latest
+            python-version: '3.14'
       fail-fast: false
     env:
       VCR_RECORD_MODE: none
@@ -42,19 +51,19 @@ jobs:
         run: uv run --group test pytest -m 'require_optional_deps' -n logical --allow-hosts ::1,127.0.0.1 --allow-unix-socket --cov --cov-append --cov-report=xml --dist loadgroup --junit-xml optional_test_results.xml
       - name: Upload test results to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           files: core_test_results.xml,optional_test_results.xml
           report_type: test_results
           token: ${{ secrets.CODECOV_TOKEN }}
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           name: ${{ matrix.operating-system }}-${{ matrix.python-version }}
           token: ${{ secrets.CODECOV_TOKEN }}
 
-  test-scripts:
-    name: Test scripts
+  scripts:
+    name: scripts
     if: github.actor != 'github-merge-queue[bot]'
     runs-on: ubuntu-latest
     env:
@@ -74,16 +83,3 @@ jobs:
           uv run --isolated --no-project --with pytest --with vcrpy --with-requirements scripts/bundle_webui.py -m pytest --override-ini filterwarnings=error scripts/tests/test_bundle_webui.py
           uv run --isolated --no-project --with pytest --with vcrpy --with-requirements scripts/dev_tools.py -m pytest --override-ini filterwarnings=error scripts/tests/test_dev_tools.py
           uv run --isolated --no-project --with pytest --with vcrpy --with-requirements scripts/update_changelog.py -m pytest --override-ini filterwarnings=error scripts/tests/test_update_changelog.py
-
-  test-results:
-    name: Test results
-    if: always() && github.event_name != 'push'
-    needs:
-      - tests
-      - test-scripts
-    runs-on: ubuntu-latest
-    steps:
-      - name: Decide whether the needed jobs succeeded or failed
-        uses: re-actors/alls-green@05ac9388f0aebcb5727afa17fcccfecd6f8ec5fe # v1.2.2
-        with:
-          jobs: ${{ toJSON(needs) }}

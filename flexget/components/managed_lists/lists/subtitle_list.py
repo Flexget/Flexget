@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 from collections.abc import MutableSet
 from datetime import datetime
@@ -5,8 +7,8 @@ from pathlib import Path
 
 from babelfish import Language
 from loguru import logger
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Unicode, and_, func
-from sqlalchemy.orm import relationship
+from sqlalchemy import ForeignKey, and_, func
+from sqlalchemy.orm import DynamicMapped, Mapped, mapped_column, relationship
 
 from flexget import plugin
 from flexget.db_schema import versioned_base, with_session
@@ -109,11 +111,11 @@ def normalize_language(language):
 
 class SubtitleListList(Base):
     __tablename__ = 'subtitle_list_lists'
-    id = Column(Integer, primary_key=True)
-    name = Column(Unicode, unique=True)
-    added = Column(DateTime, default=datetime.now)
-    files = relationship(
-        'SubtitleListFile', backref='list', cascade='all, delete, delete-orphan', lazy='dynamic'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str | None] = mapped_column(unique=True)
+    added: Mapped[datetime | None] = mapped_column(default=datetime.now)
+    files: DynamicMapped[SubtitleListFile] = relationship(
+        back_populates='list_', cascade='all, delete-orphan'
     )
 
     def __repr__(self):
@@ -125,24 +127,25 @@ class SubtitleListList(Base):
 
 class SubtitleListFile(Base):
     __tablename__ = 'subtitle_list_files'
-    id = Column(Integer, primary_key=True)
-    added = Column(DateTime, default=datetime.now)
-    title = Column(Unicode)
-    location = Column(Unicode)
-    list_id = Column(Integer, ForeignKey(SubtitleListList.id), nullable=False)
-    languages = relationship(
-        'SubtitleListLanguage', backref='file', lazy='joined', cascade='all, delete-orphan'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    added: Mapped[datetime | None] = mapped_column(default=datetime.now)
+    title: Mapped[str | None]
+    location: Mapped[str | None]
+    list_id: Mapped[int] = mapped_column(ForeignKey(SubtitleListList.id))
+    languages: Mapped[list[SubtitleListLanguage]] = relationship(
+        back_populates='file', lazy='joined', cascade='all, delete-orphan'
     )
-    remove_after = Column(Unicode)
+    remove_after: Mapped[str | None]
+    list_: Mapped[SubtitleListList] = relationship(back_populates='files')
 
     def __repr__(self):
-        return f'<SubtitleListFile title={self.title},path={self.location},list_name={self.list.name}>'
+        return f'<SubtitleListFile title={self.title},path={self.location},list_name={self.list_.name}>'
 
     def to_entry(self):
         entry = Entry()
         entry['title'] = self.title
         entry['url'] = f'mock://localhost/subtitle_list/{self.id}'
-        entry['location'] = Path(self.location)
+        entry['location'] = self.location
         entry['remove_after'] = self.remove_after
         entry['added'] = self.added
         entry['subtitle_languages'] = []
@@ -165,10 +168,11 @@ class SubtitleListFile(Base):
 
 class SubtitleListLanguage(Base):
     __tablename__ = 'subtitle_list_languages'
-    id = Column(Integer, primary_key=True)
-    added = Column(DateTime, default=datetime.now)
-    language = Column(Unicode)
-    subtitle_list_file_id = Column(Integer, ForeignKey('subtitle_list_files.id'))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    added: Mapped[datetime | None] = mapped_column(default=datetime.now)
+    language: Mapped[str | None]
+    subtitle_list_file_id: Mapped[int | None] = mapped_column(ForeignKey('subtitle_list_files.id'))
+    file: Mapped[SubtitleListFile] = relationship(back_populates='languages')
 
 
 class SubtitleList(MutableSet):
@@ -219,12 +223,12 @@ class SubtitleList(MutableSet):
         path = ''
         if isinstance(self.config.get('path'), str):
             try:
-                path = Path(entry.render(self.config['path']))
+                path = entry.render(self.config['path'])
             except RenderError as e:
                 logger.error(e)
         else:
             path = entry.get('location')
-        return path.resolve()
+        return Path(path).resolve()
 
     def add(self, entry):
         with Session() as session:
@@ -353,18 +357,19 @@ class PluginSubtitleList:
         # A hack to not output certain files without deleting them from the list
         temp_discarded_items = set()
         for item in subtitle_list:
-            if not config['force_file_existence'] and not item['location'].exists():
-                logger.error('File {} does not exist. Skipping.', item['location'])
+            location = Path(item['location'])
+            if not config['force_file_existence'] and not location.exists():
+                logger.error('File {} does not exist. Skipping.', location)
                 temp_discarded_items.add(item)
                 continue
-            if not item['location'].exists():
-                logger.error('File {} does not exist. Removing from list.', item['location'])
+            if not location.exists():
+                logger.error('File {} does not exist. Removing from list.', location)
                 subtitle_list.discard(item)
                 continue
             if self._expired(item, config):
                 logger.info(
                     'File {} has been in the list for {}. Removing from list.',
-                    item['location'],
+                    location,
                     item['remove_after'] or config['remove_after'],
                 )
                 subtitle_list.discard(item)
@@ -373,10 +378,10 @@ class PluginSubtitleList:
             languages = set(item['subtitle_languages']) or set(config.get('languages', []))
             num_potential_files = 0
             num_added_files = 0
-            if item['location'].is_dir():
+            if location.is_dir():
                 # recursion depth 1 is no recursion
-                max_depth = len(item['location'].resolve().parts) + recursion_depth - 1
-                for root_dir, _, files in os.walk(item['location']):
+                max_depth = len(location.resolve().parts) + recursion_depth - 1
+                for root_dir, _, files in os.walk(location):
                     current_depth = len(Path(root_dir).parts)
                     if current_depth > max_depth:
                         break
@@ -403,16 +408,14 @@ class PluginSubtitleList:
                     logger.debug(
                         'Added {} file(s) from {} to subtitle list {}',
                         num_added_files,
-                        item['location'],
+                        location,
                         config['list'],
                     )
                     subtitle_list.discard(item)
                 else:
-                    logger.debug('No files found in {}. Skipping.', item['location'])
+                    logger.debug('No files found in {}. Skipping.', location)
                     temp_discarded_items.add(item)
-            elif config['check_subtitles'] and self.all_subtitles_exist(
-                item['location'], languages
-            ):
+            elif config['check_subtitles'] and self.all_subtitles_exist(location, languages):
                 subtitle_list.discard(item)
 
         return list(set(subtitle_list) - temp_discarded_items)

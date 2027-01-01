@@ -1,9 +1,9 @@
-import datetime
 import re
+from datetime import datetime
 
 from loguru import logger
 from requests.exceptions import TooManyRedirects
-from sqlalchemy import Column, DateTime, Unicode
+from sqlalchemy.orm import Mapped, mapped_column
 
 from flexget import db_schema, plugin
 from flexget.config_schema import one_or_more
@@ -54,7 +54,7 @@ CATEGORIES = {
     'appsmac': 'filter_cat[23]',
     'appslinux': 'filter_cat[24]',
     'appsmobile': 'filter_cat[25]',
-    'filter_cat[0]dayXXX': 'filter_cat[26]',
+    '0dayXXX': 'filter_cat[26]',
     'ebook': 'filter_cat[27]',
     'audiobook': 'filter_cat[28]',
     'music': 'filter_cat[29]',
@@ -67,10 +67,10 @@ LEECHSTATUS = {'normal': 0, 'freeleech': 1, 'neutral leech': 2, 'either': 3}
 class AlphaRatioCookie(Base):
     __tablename__ = 'alpharatio_cookie'
 
-    username = Column(Unicode, primary_key=True)
-    _cookie = Column('cookie', Unicode)
+    username: Mapped[str] = mapped_column(primary_key=True)
+    _cookie: Mapped[str | None] = mapped_column('cookie')
     cookie = json_synonym('_cookie')
-    expires = Column(DateTime)
+    expires: Mapped[datetime | None]
 
 
 class SearchAlphaRatio:
@@ -158,7 +158,7 @@ class SearchAlphaRatio:
                 if (
                     saved_cookie
                     and saved_cookie.expires
-                    and saved_cookie.expires >= datetime.datetime.now()
+                    and saved_cookie.expires >= datetime.now()
                 ):
                     logger.debug('Found valid login cookie')
                     return saved_cookie.cookie
@@ -190,7 +190,7 @@ class SearchAlphaRatio:
                 if c.name == 'session':
                     expires = c.expires
             if expires:
-                expires = datetime.datetime.fromtimestamp(expires)
+                expires = datetime.fromtimestamp(expires)
             logger.debug('Saving or updating AlphaRatio cookie in db')
             cookie = AlphaRatioCookie(
                 username=username, cookie=dict(requests.cookies), expires=expires

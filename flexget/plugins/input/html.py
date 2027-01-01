@@ -3,7 +3,8 @@ import zlib
 from pathlib import Path
 from urllib import parse
 
-from jinja2 import Template
+from jinja2 import TemplateError
+from jinja2.sandbox import SandboxedEnvironment
 from loguru import logger
 from requests.exceptions import HTTPError
 
@@ -113,19 +114,18 @@ class InputHtml:
             stop_when_404 = increment.get('stop_when_404', True)
             increment_name = increment.get('name', 'i')
 
-            template_url = Template(base_url)
-            template_dump = None
-            if 'dump' in config:
-                dump_name = config['dump']
-                if dump_name:
-                    template_dump = Template(dump_name)
+            # The url may contain foreign text (e.g. via `parameterize`), so it must be sandboxed
+            jinja_env = SandboxedEnvironment()
 
             while to is None or current < to:
                 render_ctx = {increment_name: current}
-                url = template_url.render(**render_ctx)
                 dump_name = None
-                if template_dump:
-                    dump_name = template_dump.render(**render_ctx)
+                try:
+                    url = jinja_env.from_string(base_url).render(**render_ctx)
+                    if config.get('dump'):
+                        dump_name = jinja_env.from_string(config['dump']).render(**render_ctx)
+                except TemplateError as e:
+                    raise plugin.PluginError(f'Error rendering `{base_url}`: {e}', logger)
                 try:
                     new_entries = self._request_url(task, config, url, auth, dump_name)
                 except HTTPError as e:

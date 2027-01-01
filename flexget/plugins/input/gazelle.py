@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from loguru import logger
-from sqlalchemy import Column, DateTime, String, Unicode
+from sqlalchemy.orm import Mapped, mapped_column
 
 from flexget import db_schema, plugin
 from flexget.components.sites.utils import normalize_unicode
@@ -22,14 +22,14 @@ Base = db_schema.versioned_base('gazelle_session', 0)
 class GazelleSession(Base):
     __tablename__ = 'gazelle_session'
 
-    username = Column(Unicode, primary_key=True)
-    base_url = Column(String, primary_key=True)
+    username: Mapped[str] = mapped_column(primary_key=True)
+    base_url: Mapped[str] = mapped_column(primary_key=True)
 
-    authkey = Column(String)
-    passkey = Column(String)
-    _cookies = Column('cookie', Unicode)
+    authkey: Mapped[str | None]
+    passkey: Mapped[str | None]
+    _cookies: Mapped[str | None] = mapped_column('cookie')
     cookies = json_synonym('_cookies')
-    expires = Column(DateTime)
+    expires: Mapped[datetime | None]
 
 
 class InputGazelle:
@@ -440,7 +440,7 @@ class InputRedacted(InputGazelleMusic):
     def __init__(self):
         """Set up custom base_url and parameters."""
         super().__init__()
-        self.base_url = 'https://redacted.ch'
+        self.base_url = 'https://redacted.sh'
 
         self.params['encoding'].remove('q8.x (VBR)')
         self.params['format'].remove('Ogg Vorbis')
@@ -448,32 +448,8 @@ class InputRedacted(InputGazelleMusic):
         self.params['releasetype'].update({'demo': 17, 'concert recording': 18, 'dj mix': 19})
 
 
-class InputNotWhat(InputGazelleMusic):
-    """A plugin that searches NWCD."""
-
-    def __init__(self):
-        """Set up custom base_url and parameters."""
-        super().__init__()
-        self.base_url = 'https://notwhat.cd'
-
-        self.params['media'].extend(['Blu-ray', 'Unknown'])
-        self.params['releasetype'].update({'demo': 22, 'dj mix': 23, 'concert recording': 24})
-        self.params['haslog'].update({
-            'gold': 102,
-            'silver': 101,
-            'gold/silver': 100,
-            'lineage': -5,
-            'unscored': -1,
-            'missing lineage': -6,
-            'missing dr score': -7,
-            'missing sample rate': -8,
-            'missing description': -9,
-        })
-
-
 @event('plugin.register')
 def register_plugin():
     plugin.register(InputGazelle, 'gazelle', interfaces=['task', 'search'], api_ver=2)
     plugin.register(InputGazelleMusic, 'gazellemusic', interfaces=['task', 'search'], api_ver=2)
     plugin.register(InputRedacted, 'redacted', interfaces=['task', 'search'], api_ver=2)
-    plugin.register(InputNotWhat, 'notwhatcd', interfaces=['task', 'search'], api_ver=2)

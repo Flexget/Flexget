@@ -15,6 +15,7 @@ import threading
 import traceback
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from importlib.metadata import version
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -23,16 +24,21 @@ from typing import (
 import sqlalchemy
 import yaml
 from loguru import logger
+from packaging.version import Version
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 # These need to be declared before we start importing from other flexget modules, since they might import them
 from flexget.config_schema import ConfigError
 from flexget.utils.sqlalchemy_utils import ContextSession
 from flexget.utils.tools import get_current_flexget_version, io_encoding, pid_exists
 
-Base = declarative_base()
-Session: type[ContextSession] = sessionmaker(class_=ContextSession)
+
+class Base(DeclarativeBase):
+    pass
+
+
+Session = sessionmaker(class_=ContextSession)
 
 import flexget.log  # noqa: E402
 from flexget import config_schema, db_schema, plugin  # noqa: E402
@@ -190,15 +196,19 @@ class Manager:
         tray_icon.add_menu_separator(index=4)
 
     @staticmethod
-    def parse_initial_options(args: list[str]) -> argparse.Namespace:
-        """Parse what we can from cli args before plugins are loaded."""
+    def parse_initial_options(args: list[str], do_help: bool = False) -> argparse.Namespace:
+        """Parse what we can from cli args before plugins are loaded.
+
+        :param do_help: If True, a ``--help`` argument prints the help message and exits, rather
+            than being ignored. Used when there is no manager left to hand the request off to.
+        """
         try:
-            options = CoreArgumentParser().parse_known_args(args, do_help=False)[0]
+            options = CoreArgumentParser().parse_known_args(args, do_help=do_help)[0]
         except ParserError as exc:
             try:
                 # If a non-built-in command was used, we need to parse with a parser that
                 # doesn't define the subparsers
-                options = manager_parser.parse_known_args(args, do_help=False)[0]
+                options = manager_parser.parse_known_args(args, do_help=do_help)[0]
             except ParserError:
                 manager_parser.print_help()
                 logger.critical('Error: {}', exc.message)
@@ -774,9 +784,9 @@ class Manager:
     def init_sqlalchemy(self) -> None:
         """Initialize SQLAlchemy."""
         try:
-            if [int(part) for part in sqlalchemy.__version__.split('.')] < [0, 7, 0]:
+            if Version(version('sqlalchemy')) < Version('2'):
                 logger.critical(
-                    'FATAL: SQLAlchemy 0.7.0 or newer required. Please upgrade your SQLAlchemy.'
+                    'FATAL: SQLAlchemy 2 or newer required. Please upgrade your SQLAlchemy.'
                 )
                 sys.exit(1)
         except ValueError:
@@ -1048,7 +1058,7 @@ class Manager:
             filename = os.path.join(
                 log_dir, datetime.now().strftime('crash_report.%Y.%m.%d.%H%M%S%f.log')
             )
-            with codecs.open(filename, 'w', encoding='utf-8') as outfile:
+            with open(filename, 'w', encoding='utf-8') as outfile:
                 outfile.writelines(flexget.log.debug_buffer)
                 traceback.print_exc(file=outfile)
             logger.critical(

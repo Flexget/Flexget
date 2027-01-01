@@ -7,7 +7,7 @@ import shlex
 from contextlib import suppress
 from copy import copy
 from datetime import date, datetime, time
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any, AnyStr, cast
 from unicodedata import normalize
 
@@ -15,7 +15,6 @@ import jinja2.filters
 import pendulum
 from jinja2 import (
     ChoiceLoader,
-    Environment,
     FileSystemLoader,
     PackageLoader,
     StrictUndefined,
@@ -24,6 +23,7 @@ from jinja2 import (
     TemplateSyntaxError,
 )
 from jinja2.nativetypes import NativeTemplate
+from jinja2.sandbox import SandboxedEnvironment
 from loguru import logger
 from pendulum import DateTime
 from pendulum import Interval as _Interval
@@ -362,10 +362,32 @@ class FlexGetNativeTemplate(FlexGetTemplate, NativeTemplate):
     """Lazy lookup support and native python return types."""
 
 
-class FlexGetEnvironment(Environment):
-    """Environment with template_class support."""
+class FlexGetEnvironment(SandboxedEnvironment):
+    """Environment with template_class support.
+
+    Sandboxed, because rendered text can contain foreign text (titles, file names), e.g. when a field made with `set`
+    is rendered again by an output plugin.
+    """
 
     template_class: type[FlexGetTemplate]
+    # Non-pure `Path` methods which can not read file contents, list directories or change anything
+    safe_path_attributes = frozenset({
+        'absolute',
+        'exists',
+        'expanduser',
+        'is_dir',
+        'is_file',
+        'is_symlink',
+        'resolve',
+        'stat',
+    })
+
+    def is_safe_attribute(self, obj: Any, attr: str, value: Any) -> bool:
+        if isinstance(obj, Path) and not (
+            hasattr(PurePath, attr) or attr in self.safe_path_attributes
+        ):
+            return False
+        return super().is_safe_attribute(obj, attr, value)
 
 
 @event('manager.initialize')

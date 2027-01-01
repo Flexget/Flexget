@@ -51,6 +51,7 @@ query ImdbTitle($id: ID!) {
     plot { plotText { plainText } }
     titleGenres { genres { genre { text } } }
     spokenLanguages { spokenLanguages { text } }
+    countriesOfOrigin { countries { text } }
     keywords(first: 50) {
       edges { node { keyword { text { text } } } }
     }
@@ -256,6 +257,7 @@ class ImdbParser:
     def __init__(self):
         self.genres = []
         self.languages = []
+        self.countries = []
         self.actors = {}
         self.directors = {}
         self.writers = {}
@@ -315,7 +317,17 @@ class ImdbParser:
                     self.votes,
                 )
                 return
-            page = imdb_get(url)
+            try:
+                page = imdb_get(url)
+            except OSError as err:
+                logger.debug(
+                    'IMDb HTML scrape failed for {}: {!r}',
+                    self.imdb_id,
+                    err,
+                )
+                raise plugin.PluginError(
+                    f'IMDB HTML scrape failed for {self.imdb_id}: {err}', logger
+                )
             soup = get_soup(page.text)
         else:
             logger.debug('IMDb parsing {} from provided HTML', self.imdb_id)
@@ -411,6 +423,9 @@ class ImdbParser:
             if t:
                 self.languages.append(t.lower())
 
+        co = (title.get('countriesOfOrigin') or {}).get('countries') or []
+        self.countries = [row['text'].lower() for row in co if row.get('text')]
+
         kw_edges = ((title.get('keywords') or {}).get('edges')) or []
         self.plot_keywords = []
         for edge in kw_edges:
@@ -449,6 +464,28 @@ class ImdbParser:
             if len(self.actors) >= max_actors:
                 break
 
+    @staticmethod
+    def _find_next_data(soup):
+        """Return the Next.js page data from an IMDB title page.
+
+        IMDB serves more than one ``application/json`` script (for example
+        ``__IMDB_RUNTIME_CONFIG__`` is now placed before ``__NEXT_DATA__``), so the first
+        script is not necessarily the one holding ``props.pageProps``.
+        """
+        json_script = soup.find('script', {'id': '__NEXT_DATA__', 'type': 'application/json'})
+        candidates = [json_script] if json_script is not None else []
+        candidates.extend(soup.find_all('script', {'type': 'application/json'}))
+        for script in candidates:
+            if script.string is None:
+                continue
+            try:
+                data = json.loads(script.string)
+            except (json.JSONDecodeError, ValueError):
+                continue
+            if isinstance(data, dict) and (data.get('props') or {}).get('pageProps'):
+                return data
+        return None
+
     def _parse_from_html(self, soup):
         ld_json_script = soup.find('script', {'type': 'application/ld+json'})
         if ld_json_script is None or ld_json_script.string is None:
@@ -466,24 +503,11 @@ class ImdbParser:
                 'IMDB parser needs updating, imdb format changed. Please report on Github.'
             )
 
-        json_script = soup.find('script', {'type': 'application/json'})
-        if json_script is None or json_script.string is None:
+        props_data = self._find_next_data(soup)
+        if props_data is None:
             raise plugin.PluginError(
-                'IMDB parser needs updating, imdb props_data format changed. Please report on Github.'
-            )
-        try:
-            props_data = json.loads(json_script.string)
-        except (json.JSONDecodeError, ValueError) as e:
-            raise plugin.PluginError(
-                f'IMDB parser failed to parse props_data JSON: {e}. Please report on Github.'
-            )
-        if (
-            not props_data
-            or not props_data.get('props')
-            or not props_data.get('props').get('pageProps')
-        ):
-            raise plugin.PluginError(
-                'IMDB parser needs updating, imdb props_data format changed. Please report on Github.'
+                'IMDB parser needs updating, could not find the __NEXT_DATA__ page data. '
+                'Please report on Github.'
             )
 
         above_the_fold_data = props_data['props']['pageProps'].get('aboveTheFoldData')
@@ -579,6 +603,14 @@ class ImdbParser:
 
         for language in (main_column_data.get('spokenLanguages') or {}).get('spokenLanguages', []):
             self.languages.append(language['text'].lower())
+        # Page JSON only carries ISO codes for countries; the rendered details list has the names.
+        origin = soup.find('li', {'data-testid': 'title-details-origin'})
+        self.countries = (
+            [a.get_text(strip=True).lower() for a in origin.find_all('a')] if origin else []
+        )
+        if not self.countries:
+            countries = (above_the_fold_data.get('countriesOfOrigin') or {}).get('countries') or []
+            self.countries = [c['id'].lower() for c in countries if c.get('id')]
 
         # Storyline section
         # NOTE: We cannot use the get default approach here .(get(x, {}))

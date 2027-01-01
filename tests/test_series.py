@@ -11,12 +11,10 @@ from flexget.terminal import capture_console
 
 
 def age_series(**kwargs):
-    import datetime
+    from datetime import datetime, timedelta
 
     session = Session()
-    session.query(db.EpisodeRelease).update({
-        'first_seen': datetime.datetime.now() - datetime.timedelta(**kwargs)
-    })
+    session.query(db.EpisodeRelease).update({'first_seen': datetime.now() - timedelta(**kwargs)})
     session.commit()
 
 
@@ -698,6 +696,108 @@ class TestSimilarNames:
         task = execute_task('test_ambiguous')
         # In the event of ambiguous match, more specific one should be chosen
         assert task.find_entry('accepted', title='Foo.2.2')['series_name'] == 'Foo 2'
+
+
+class TestAnimeMode:
+    config = """
+        templates:
+          global:
+            parsing:
+              series: {{parser}}
+          anime:
+            series:
+              - Anime Series:
+                  identified_by: anime
+        tasks:
+          first:
+            template: anime
+            mock:
+              - {title: '[Grp] Anime Series S2 - 05 [720p]'}
+          earlier:
+            template: anime
+            mock:
+              - {title: '[Grp] Anime Series S2 - 04 [720p]'}
+          proper:
+            template: anime
+            mock:
+              - {title: '[Grp] Anime Series S2 - 05v2 [720p]'}
+          regular_numbering:
+            template: anime
+            mock:
+              - {title: 'Anime Series S02E05 720p WEB'}
+              - {title: 'Anime Series S02E06 720p WEB'}
+          long_running:
+            mock:
+              - {title: '[Grp] Anime Series - 1104 [720p]'}
+              - {title: '[Grp] Anime Series - 1105 [720p]'}
+            series:
+              - Anime Series:
+                  identified_by: anime
+                  begin: S01E1105
+    """
+
+    def test_stored_as_ep(self, execute_task):
+        task = execute_task('first')
+        entry = task.find_entry('accepted', title='[Grp] Anime Series S2 - 05 [720p]')
+        assert entry['series_id'] == 'S02E05'
+        assert entry['series_season'] == 2
+        assert entry['series_episode'] == 5
+        with Session() as session:
+            series = session.query(db.Series).one()
+            assert series.identified_by == 'ep'
+            assert [e.identified_by for e in series.episodes] == ['ep']
+
+    def test_latest_is_by_number(self, execute_task):
+        execute_task('first')
+        execute_task('earlier')
+        with Session() as session:
+            series = session.query(db.Series).one()
+            assert len(series.episodes) == 2
+            assert db.get_latest_release(series).identifier == 'S02E05'
+
+    def test_proper(self, execute_task):
+        execute_task('first')
+        task = execute_task('proper')
+        assert len(task.accepted) == 1
+        assert task.accepted[0]['series_id'] == 'S02E05'
+        assert task.accepted[0]['proper_count'] == 1
+
+    def test_mixed_numbering(self, execute_task):
+        execute_task('first')
+        task = execute_task('regular_numbering')
+        assert [e['series_id'] for e in task.accepted] == ['S02E06']
+
+    def test_begin_long_running(self, execute_task):
+        task = execute_task('long_running')
+        assert [e['series_id'] for e in task.accepted] == ['S01E1105']
+
+
+class TestExplicitBegin:
+    config = """
+        templates:
+          global:
+            parsing:
+              series: {{parser}}
+            series:
+              - Some Show:
+                  identified_by: ep
+                  begin: S02E05
+        tasks:
+          first:
+            mock:
+              - {title: 'Some Show S03E01'}
+          second:
+            mock:
+              - {title: 'Some Show S02E06'}
+              - {title: 'Some Show S03E02'}
+    """
+
+    def test_begin_not_overwritten(self, execute_task):
+        execute_task('first')
+        task = execute_task('second')
+        assert len(task.accepted) == 2
+        with Session() as session:
+            assert session.query(db.Series).one().begin.identifier == 'S02E05'
 
 
 class TestDuplicates:
@@ -1447,6 +1547,24 @@ class TestBegin:
                   begin: '2009-05-05'
               - W2Test:
                   begin: '2012-12-31'
+          special_begin_test:
+            mock:
+            - title: 'Ludwig 2024 S00E01-Christmas Special 1080p WEB-DL'
+            - title: 'Ludwig 2024 S02E01 1080p WEB-DL'
+            series:
+              - Ludwig 2024:
+                  exact: yes
+                  specials: yes
+                  begin: S03E01
+          mismatch_test:
+            mock:
+            - title: WTest.S01E02.HDTV.XViD-FlexGet
+            - title: W2Test.S01E02.HDTV.XViD-FlexGet
+            series:
+              - WTest:
+                  identified_by: ep
+                  begin: 1
+              - W2Test
           test_advancement1:
             mock:
             - title: WTest.S01E01
@@ -1502,6 +1620,22 @@ class TestBegin:
         task = execute_task('after_date_test')
         assert len(task.accepted) == 2, (
             'Entries should have been accepted, they are not before the begin episode'
+        )
+
+    def test_special_before_begin(self, execute_task):
+        task = execute_task('special_begin_test')
+        assert task.find_entry(
+            'accepted', title='Ludwig 2024 S00E01-Christmas Special 1080p WEB-DL'
+        ), 'A special should be accepted even when it is numbered before the begin episode'
+        assert task.find_entry('rejected', title='Ludwig 2024 S02E01 1080p WEB-DL'), (
+            'A regular episode before begin should still be rejected'
+        )
+
+    def test_begin_identifier_mismatch(self, execute_task):
+        task = execute_task('mismatch_test')
+        assert not task.aborted, 'Begin identifier mismatch should not abort the task'
+        assert task.find_entry('accepted', title='W2Test.S01E02.HDTV.XViD-FlexGet'), (
+            'Other series should still be processed'
         )
 
 

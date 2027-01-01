@@ -253,6 +253,26 @@ class TestSeriesParser:
         s = parse(name='ShowB', data='ShowB.S04E19.Name of Ep.720p.WEB-DL.DD5.1.H.264')
         assert s.quality.name == '720p webdl h264 dd5.1', f'failed to parse quality {s.data}'
 
+    def test_quality_color_range(self, parse):
+        """SeriesParser: color range is part of the quality."""
+        s = parse(name='Test', data='Test.S01E02.2160p.WEB-DL.DV.HDR.H.265.DDP5.1-FlexGet')
+        assert s.quality.name == '2160p webdl h265 hybrid_hdr dd+5.1', (
+            f'failed to parse quality from {s.data}'
+        )
+
+        s = parse(name='Test', data='Test.S01E02.2160p.WEB-DL.HDR.H.265-FlexGet')
+        assert s.quality.name == '2160p webdl h265 hdr', f'failed to parse quality from {s.data}'
+
+        s = parse(name='Test', data='Test.S01E02.2160p.WEB-DL.DV.H.265-FlexGet')
+        assert s.quality.name == '2160p webdl h265 dolbyvision', (
+            f'failed to parse quality from {s.data}'
+        )
+
+        s = parse(name='DV Test', data='DV.Test.S01E02.1080p.WEB-DL.H.264-FlexGet')
+        assert s.quality.name == '1080p webdl h264', (
+            f'series name should not affect quality of {s.data}'
+        )
+
     def test_quality_parenthesis(self, parse):
         """SeriesParser: quality in parenthesis."""
         s = parse(name='Foo Bar', data='Foo.Bar.S01E01.[720p].HDTV.x264-FlexGet')
@@ -700,6 +720,20 @@ class TestSeriesParser:
         s = parse('The Show (UK) S01E01', name='The Show (US)')
         assert not s.valid
 
+    def test_id_regexps_keep_final_season_internal(self):
+        s = ParserInternal().parse_series(
+            'Series Name Final Season - 01',
+            name='Series Name',
+            identified_by='id',
+            id_regexps=[r'(final) season (\d+)'],
+        )
+        assert s.valid
+        assert s.id == 'final-01'
+        assert not s.proper
+
+        s = ParserInternal().parse_series('Series Name Final S01E01', name='Series Name')
+        assert s.proper
+
     def test_id_regexps(self, parse):
         id_regexps = ['(dog)?e(cat)?']
         s = parse('The Show dogecat', name='The Show', id_regexps=id_regexps)
@@ -764,3 +798,86 @@ class TestSeriesParser:
         assert not s.season_pack
         assert s.season == 1
         assert s.episode == 1
+
+    @pytest.mark.parametrize(
+        ('title', 'season', 'episode', 'proper_count'),
+        [
+            ('Show Name - 05', 1, 5, 0),
+            ('Show Name 05', 1, 5, 0),
+            ('[Grp] Show Name - 05 [1080p][ABCD1234].mkv', 1, 5, 0),
+            ('[Grp]_Show_Name_-_05_[1080p].mkv', 1, 5, 0),
+            ('[Grp] Show Name - 05v2 [1080p].mkv', 1, 5, 1),
+            ('[Grp] Show Name - 1105 [1080p].mkv', 1, 1105, 0),
+            ('[Grp] Show Name S2 - 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name S2 - 05v2 [1080p].mkv', 2, 5, 1),
+            ('[Grp] Show Name S2 - 1105 [1080p].mkv', 2, 1105, 0),
+            ('[Grp] Show Name S2 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name Season2 - 01 [1080p].mkv', 2, 1, 0),
+            ('[Grp] Show Name Season 3 - 05 [1080p].mkv', 3, 5, 0),
+            ('[Grp] Show Name 2nd Season - 05 [1080p].mkv', 2, 5, 0),
+            ('[Grp] Show Name S2 Part 2 - 05 [1080p].mkv', 2, 5, 0),
+            ('Show Name 2024 - 05 1080p', 1, 5, 0),
+            ('Show Name - 02 - Extra Time [1080p]', 1, 2, 0),
+            # Regular numbering is supported as well
+            ('Show Name S02E05 1080p WEB', 2, 5, 0),
+            ('Show Name S02E05 - 24 Hours 1080p WEB', 2, 5, 0),
+            ('Show Name 2x05 720p', 2, 5, 0),
+            ('Show Name Season 2 Episode 5', 2, 5, 0),
+        ],
+    )
+    def test_anime_mode(self, parse_valid, title, season, episode, proper_count):
+        s = parse_valid('Show Name', title, identified_by='anime')
+        assert s.id_type == 'ep'
+        assert (s.season, s.episode) == (season, episode)
+        assert s.proper_count == proper_count
+        assert s.episodes == 1
+        assert not s.season_pack
+
+    @pytest.mark.parametrize(
+        'title',
+        ['Show Name S02 1080p BluRay', '[Grp] Show Name S2 [BD 1080p]', 'Show Name S02 10 bit'],
+    )
+    def test_anime_mode_season_pack(self, parse_valid, title):
+        s = parse_valid('Show Name', title, identified_by='anime')
+        assert s.season_pack
+        assert s.identifier == 'S02'
+
+    @pytest.mark.parametrize(
+        'title',
+        [
+            '[Grp] Show Name - 01-12 [1080p]',
+            '[Grp] Show Name - 01 ~ 12 [1080p]',
+            '[Grp] Show Name - 01 - 12 [1080p]',
+            '[Grp] Show Name (01-12) [1080p] [Batch]',
+            '[Grp] Show Name S2 - 01-12 [1080p]',
+            '[Grp] Show Name - 12.5 [1080p].mkv',
+            '[Grp] Show Name S2 - 12.5 [1080p].mkv',
+            'Show Name 1080p WEB',
+            'Show Name 2024 1080p WEB',
+        ],
+    )
+    def test_anime_mode_invalid(self, parse_invalid, title):
+        parse_invalid('Show Name', title, identified_by='anime')
+
+    @pytest.mark.parametrize(
+        'title',
+        [
+            'Show Name - OVA 2 [1080p]',
+            'Show Name OVA - 02 [1080p]',
+            'Show Name OAD - 02 [1080p]',
+            'Show Name Specials - 02 [1080p]',
+            'Show Name - Extra - 02 [1080p]',
+            'Show Name - Bonus - 02 [1080p]',
+            'Show Name Omake - 02 [1080p]',
+        ],
+    )
+    def test_anime_mode_special(self, parse, title):
+        """Specials must not be mistaken for regular episodes."""
+        s = parse(title, name='Show Name', identified_by='anime')
+        assert not s.valid or s.id_type == 'special'
+
+    def test_anime_mode_exact(self, parse_valid, parse_invalid):
+        kwargs = {'identified_by': 'anime', 'strict_name': True}
+        s = parse_valid('Show Name', '[Grp] Show Name 2nd Season - 05 [1080p]', **kwargs)
+        assert s.identifier == 'S02E05'
+        parse_invalid('Show Name', '[Grp] Show Name Other - 05 [1080p]', **kwargs)

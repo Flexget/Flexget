@@ -12,7 +12,7 @@ from flask import Flask, jsonify, make_response, request
 from flask_compress import Compress
 from flask_cors import CORS
 from flask_restx import Api as RestxAPI
-from flask_restx import Resource
+from flask_restx import Resource, inputs
 from loguru import logger
 from referencing.exceptions import Unresolvable
 from requests import HTTPError
@@ -190,8 +190,10 @@ class API(RestxAPI):
         :return: An api.parser() instance with pagination and sorting arguments.
         """
         pagination = parser.copy() if parser else self.parser()
-        pagination.add_argument('page', type=int, default=1, help='Page number')
-        pagination.add_argument('per_page', type=int, default=50, help='Results per page')
+        pagination.add_argument('page', type=inputs.positive, default=1, help='Page number')
+        pagination.add_argument(
+            'per_page', type=inputs.positive, default=50, help='Results per page'
+        )
         if sort_choices or add_sort:
             pagination.add_argument(
                 'order', choices=('desc', 'asc'), default='desc', help='Sorting order'

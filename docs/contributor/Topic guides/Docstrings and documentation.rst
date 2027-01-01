@@ -26,11 +26,12 @@ example of a properly formatted Sphinx-style docstring::
 
 Make sure your docstrings are clear, concise, and follow the project's style guidelines.
 
-Contributing to the user wiki
-=============================
+Contributing to the user guide
+==============================
 
-`The user wiki <https://flexget.com>`__ is powered by `Wiki.js <https://js.wiki/>`__
-and is open for anyone to edit. All changes are applied immediately without staff intervention.
+`The user guide <https://flexget.com>`__ is a static site built with
+`ProperDocs <https://pypi.org/project/properdocs/>`__ from the Markdown files in the
+`Flexget/wiki <https://github.com/Flexget/wiki>`__ repository.
 If you come across outdated or missing information, you are encouraged to contribute by improving
 the content. You can:
 
@@ -38,14 +39,17 @@ the content. You can:
 - Update existing documentation with more recent information.
 - Fix formatting, grammar, or inconsistencies.
 
-To contribute, simply visit the wiki site and follow the provided editing guidelines.
-Please note that editing requires signing in via GitHub or Google using OAuth.
+To contribute, edit the pages in the ``docs`` directory of that repository and submit a pull request.
+The site is deployed automatically once the changes are merged into the ``main`` branch.
 
-The wiki is bi-directionally synchronized with the GitHub repository at https://github.com/Flexget/wiki.
-While you may choose to submit a pull request to the GitHub repository,
-the simplest and most direct way to contribute is by editing the wiki through the website.
+To preview your changes locally, install `uv <https://docs.astral.sh/uv/>`__ and
+`Task <https://taskfile.dev/>`__, then run the following in your clone of the repository:
 
-For details related to wiki hosting and configuration, see the hosting repository at https://github.com/Flexget/wiki-hosting.
+.. code:: console
+
+   $ task docs:serve
+
+Before submitting, run ``task docs:build``, which also reports broken links.
 
 Building and contributing to the documentation
 ==============================================

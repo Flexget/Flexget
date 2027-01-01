@@ -131,7 +131,13 @@ class NextSeriesEpisodes:
         # Use a set to remove doubles, which will happen depending on number of digits in episode
         return {f'{episode}', f'{episode:02d}', f'{episode:03d}'}
 
+    def anime_identifiers(self, season, episode):
+        # Fansub numbering without the dash, as some sites treat it as an exclusion
+        prefix = f'S{season} ' if season > 1 else ''
+        return [*self.ep_identifiers(season, episode), f'{prefix}{episode:02d}']
+
     def search_entry(self, series, season, episode, task, rerun=True):
+        series_config = self.series_settings.get(series.name, {})
         # Extract the alternate names for the series
         alts = [alt.alt_name for alt in series.alternate_names]
         # Also consider series name without parenthetical (year, country) an alternate name
@@ -139,30 +145,27 @@ class NextSeriesEpisodes:
         if paren_match.group(2):
             alts.append(paren_match.group(1))
         if series.identified_by == 'ep':
-            search_strings = [f'{series.name} {id}' for id in self.ep_identifiers(season, episode)]
+            # Anime series are stored as `ep`, only the config knows about them
+            if series_config.get('identified_by') == 'anime':
+                identifiers = self.anime_identifiers(season, episode)
+            else:
+                identifiers = self.ep_identifiers(season, episode)
             series_id = f'S{season:02d}E{episode:02d}'
-            for alt in alts:
-                search_strings.extend([
-                    f'{alt} {id}' for id in self.ep_identifiers(season, episode)
-                ])
         else:
-            search_strings = [f'{series.name} {id}' for id in self.sequence_identifiers(episode)]
+            identifiers = self.sequence_identifiers(episode)
             series_id = episode
-            for alt in alts:
-                search_strings.extend([f'{alt} {id}' for id in self.sequence_identifiers(episode)])
+        search_strings = [f'{name} {id}' for name in [series.name, *alts] for id in identifiers]
 
         # Append quality strings if include_quality option is enabled
         if self.config.get('include_quality'):
-            series_config = self.series_settings.get(series.name)
-            if series_config:
-                quality_strings = self._extract_quality_strings(series_config)
-                if quality_strings:
-                    # For each quality (highest first), append all episode identifier variations
-                    search_strings = [
-                        f'{search_str} {quality_str}'
-                        for quality_str in quality_strings
-                        for search_str in search_strings
-                    ]
+            quality_strings = self._extract_quality_strings(series_config)
+            if quality_strings:
+                # For each quality (highest first), append all episode identifier variations
+                search_strings = [
+                    f'{search_str} {quality_str}'
+                    for quality_str in quality_strings
+                    for search_str in search_strings
+                ]
 
         entry = Entry(
             title=search_strings[0],
@@ -198,11 +201,10 @@ class NextSeriesEpisodes:
         self.rerun_entries = []
 
         self.series_settings = {}
-        if config.get('include_quality'):
-            series_plugin = plugin.get('series', self)
-            for series_item in series_plugin.prepare_config(task.config.get('series', {})):
-                series_name, series_config = next(iter(series_item.items()))
-                self.series_settings[series_name] = series_config
+        series_plugin = plugin.get('series', self)
+        for series_item in series_plugin.prepare_config(task.config.get('series', {})):
+            series_name, series_config = next(iter(series_item.items()))
+            self.series_settings[series_name] = series_config
 
         entries = []
         impossible = {}

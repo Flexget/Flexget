@@ -1,0 +1,179 @@
+interactions:
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/me/shows?ignored=all&limit=200&offset=0
+    response:
+      body:
+        string: '{"data":[{"showid":463,"showname":"Battlestar Galactica (1978)","url":"/Battlestar_Galactica_1978","status":{"id":3,"name":"Ended"},"episodes":24,"ignored":true},{"showid":27584,"showname":"Dark
+          Matter (2024)","url":"","status":{"id":3,"name":"Ended"},"episodes":19,"ignored":false},{"showid":112,"showname":"Firefly","url":"/Firefly","status":{"id":3,"name":"Ended"},"episodes":14,"ignored":false},{"showid":834,"showname":"The
+          Office (US)","url":"/The_Office","status":{"id":3,"name":"Ended"},"episodes":202,"ignored":false},{"showid":10,"showname":"The
+          Simpsons","url":"/The_Simpsons","status":{"id":1,"name":"Running"},"episodes":816,"ignored":false}],"meta":{"limit":200,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6e2f9e818e5-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:13 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AD3mz8BDphH7Xg0WvHPd4HzTs7bn9XjjjeoN787KDGQT5RRnEaEbG4IQqazITgk5U4yQqYf2Y1%2BpP%2FgUERK6tWgzL8Vuq%2FQwpLhlCw8BVKwGN6Ef0ZpR%2BZw7nUKiOPP7ebD%2BN2bc%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '8'
+        x-ratelimit-reset:
+          - '1798558814'
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/shows?search=The+Office
+    response:
+      body:
+        string: '{"data":[{"showid":11149,"showname":"Babies in the Office","url":"/shows/id-32204","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":3,"name":"Reality"},"network":{"id":37,"name":"BBC
+          Two"},"runtime":60,"airtime":"19:00:00","timezone":"Europe/London","episodes":2,"external":{"tvmaze":29232,"tvrage":32204,"thetvdb":263123}},{"showid":30137,"showname":"The
+          Office","url":"","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":null,"runtime":45,"airtime":"00:01:00","timezone":"America/Los_Angeles","episodes":8,"external":{"tvmaze":69044,"tvrage":null,"thetvdb":453455}},{"showid":140,"showname":"The
+          Office (UK)","url":"/The_Office_2001","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":37,"name":"BBC
+          Two"},"runtime":30,"airtime":"22:00:00","timezone":"Europe/London","episodes":12,"external":{"tvmaze":1292,"tvrage":6060,"thetvdb":78107}},{"showid":834,"showname":"The
+          Office (US)","url":"/The_Office","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":1,"name":"NBC"},"runtime":30,"airtime":"21:00:00","timezone":"America/New_York","episodes":202,"external":{"tvmaze":526,"tvrage":6061,"thetvdb":73244}},{"showid":30302,"showname":"The
+          Office Movers","url":"","country":null,"status":{"id":1,"name":"Running"},"classification":{"id":1,"name":"Scripted"},"network":{"id":1782,"name":"Crave"},"runtime":30,"airtime":"21:00:00","timezone":"America/Toronto","episodes":18,"external":{"tvmaze":80108,"tvrage":null,"thetvdb":454908}},{"showid":26600,"showname":"The
+          Office PL","url":"","country":null,"status":{"id":1,"name":"Running"},"classification":{"id":1,"name":"Scripted"},"network":{"id":273,"name":"Canal+
+          Premium"},"runtime":30,"airtime":"21:00:00","timezone":"Europe/Warsaw","episodes":72,"external":{"tvmaze":58531,"tvrage":null,"thetvdb":410750}}],"meta":{"limit":1000,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6e70a87d67d-MIA
+        Cache-Control:
+          - public, max-age=300
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:13 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3A0FA%2BPIXAX23%2FSSsjw%2FwNoM9QYHOUQG7D6m2TV6PXY56Z6a46XJcMzdh9y7I7ojW%2Bcrq6i7lN072XsWMf7G1tBywmq6W6GBFtRxY7rjuSuBP1jFgu13U%2FsxJ1g8pVj56T5ka8Pig%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: '{"acquired": true}'
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        Content-Length:
+          - '18'
+        Content-Type:
+          - application/json
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: PUT
+      uri: https://api.myepisodes.com/v1/me/episodes/834/1/1
+    response:
+      body:
+        string: '{"showid":834,"season":1,"episode":1,"acquired":true,"watched":false}'
+      headers:
+        CF-RAY:
+          - a719e6ea3d3c747c-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:13 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3A7aHHmiB4Rexk7gWFh9%2FqiJWVrAKtFibOvqGa%2F6qc%2B%2BC8D0oSk2DGJr25xOKh8l5u7gx5QZ6oWivAnW9ty%2BxV%2FcPSU9wJiaoRe719R9DMt25r8T84%2F6LEdcWfUY456B3rzT8Hgbk%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '8'
+        x-ratelimit-reset:
+          - '1798558815'
+      status:
+        code: 200
+        message: OK
+version: 1

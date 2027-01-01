@@ -3,13 +3,18 @@ from jinja2 import Template
 
 from flexget.components.parsing.parsers.parser_guessit import ParserGuessit
 from flexget.components.parsing.parsers.parser_internal import ParserInternal
-from flexget.utils.qualities import Quality
+from flexget.utils.qualities import Quality, Requirements
 
 
 class TestQualityModule:
     def test_get(self):
         assert not Quality(), 'unknown quality is not false'
         assert Quality('foobar') == Quality(), 'unknown not returned'
+
+    def test_requirements_equality_includes_minimum(self):
+        assert Requirements('>=720p') == Requirements('>=720p')
+        assert Requirements('>=720p') != Requirements('>=1080p')
+        assert hash(Requirements('>=720p')) == hash(Requirements('>=720p'))
 
     def test_common_name(self):
         for test_val in ('720p', '1280x720'):
@@ -92,6 +97,11 @@ class TestQualityParser:
             # Some audio formats
             ('Test.File.DTSHDMA', 'dtshd'),
             ('Test.File.DTSHD.MA', 'dtshd'),
+            ('Test.File.DDP5.1', 'dd+5.1'),
+            ('Test.File.DD+5.1', 'dd+5.1'),
+            ('Test.File.DDPA5.1', 'dd+5.1'),
+            ('Test.File.DDPA.5.1', 'dd+5.1'),
+            ('Test.File.2160p.WEB-DL.DDPA5.1.H.265-NTb', '2160p webdl h265 dd+5.1'),
             ('Test.File.DTS.HDMA', 'dtshd'),
             ('Test.File.dts.hd.ma', 'dtshd'),
             ('Test.File.DTS.HD', 'dtshd'),
@@ -101,10 +111,25 @@ class TestQualityParser:
             ('Test.File.truehd7.1', 'truehd'),
             ('Test.File.truehd.7.1', 'truehd'),
             ('Test.File.DTSHDMA5.1', 'dtshd'),
+            # Color ranges
+            ('Test.File.2160p.web-dl.HDR.h265', '2160p webdl h265 hdr'),
+            ('Test.File.2160p.web-dl.HDR10.h265', '2160p webdl h265 hdr'),
+            ('Test.File.2160p.web-dl.HDR10+.h265', '2160p webdl h265 hdrplus'),
+            ('Test.File.2160p.web-dl.HDR10Plus.h265', '2160p webdl h265 hdrplus'),
+            ('Test.File.2160p.web-dl.HDR10P.h265', '2160p webdl h265 hdrplus'),
+            ('Test.File.2160p.web-dl.DV.h265', '2160p webdl h265 dolbyvision'),
+            ('Test.File.2160p.web-dl.DoVi.h265', '2160p webdl h265 dolbyvision'),
+            ('Test.File.2160p.web-dl.Dolby.Vision.h265', '2160p webdl h265 dolbyvision'),
+            ('Test.File.2160p.web-dl.DV.HDR.h265', '2160p webdl h265 hybrid_hdr'),
+            ('Test.File.2160p.web-dl.DV.HDR10+.h265', '2160p webdl h265 hybrid_hdr'),
+            ('Test.File.2160p.web-dl.Dolby.Vision.HDR10Plus.h265', '2160p webdl h265 hybrid_hdr'),
+            ('Test.File.1080p.web-dl.SDR.h265', '1080p webdl h265 8bit'),
+            ('Test.File.1080p.web-dl.8bit.h265', '1080p webdl h265 8bit'),
+            ('Test.File.1080p.web-dl.10bit.HDR.h265', '1080p webdl h265 hdr'),
             ('Test.File.DD2.0', 'dd5.1', False),
             ('Test.File.AC35.1', 'ac3', False),
-            ('Test.File.HDR.DOVI', 'hybrid_hdr', False),
-            ('Test.File.DV.HDR10+', 'hybrid_hdr', False),
+            ('Test.File.HDR.DOVI', 'hybrid_hdr'),
+            ('Test.File.DV.HDR10+', 'hybrid_hdr'),
         ],
     )
     def test_quality_failures(self, parser, test_quality):
@@ -125,6 +150,7 @@ class TestQualityInternalParser:
             ('Test.File.DD+5.1', 'dd+5.1'),
             ('Test.File.DDP5.1', 'dd+5.1'),
             ('Test.File.DDP7.1', 'dd+5.1'),
+            ('Test.File.DDPA7.1', 'dd+5.1'),
             ('Test.File.DD5.1', 'dd5.1'),
             ('Test.File.DD4.0', 'dd5.1'),
             ('Test.File.DD2.1', 'dd5.1'),

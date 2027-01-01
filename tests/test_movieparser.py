@@ -71,3 +71,15 @@ class TestParser:
         assert movie.valid
         assert movie.year == 2018
         assert movie.quality.source == 'bluray'
+
+    @pytest.mark.parametrize(
+        ('data', 'proper_count'),
+        [
+            ('Movie.2010.720p.BluRay.x264-GRP', 0),
+            ('Movie.2010.PROPER.720p.BluRay.x264-GRP', 1),
+            ('Movie.2010.REAL.PROPER.720p.BluRay.x264-GRP', 2),
+            ('Movie.720p.PROPER.BluRay.x264-GRP', 1),
+        ],
+    )
+    def test_proper_count(self, parse, data, proper_count):
+        assert parse(data).proper_count == proper_count

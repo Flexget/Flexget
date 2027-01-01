@@ -1,10 +1,11 @@
-import datetime
-from datetime import timedelta
+from __future__ import annotations
+
+from datetime import datetime, timedelta
 
 from loguru import logger
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, func, select
+from sqlalchemy import Index, func, select
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import DynamicMapped, Mapped, mapped_column, object_session, relationship
 from sqlalchemy.schema import ForeignKey
 
 from flexget import db_schema
@@ -13,7 +14,7 @@ from flexget.utils.database import with_session
 from flexget.utils.sqlalchemy_utils import create_index, drop_index, index_exists
 
 logger = logger.bind(name='status.db')
-Base = db_schema.versioned_base('status', 4)
+Base = db_schema.versioned_base('status', 5)
 
 
 @db_schema.upgrade('status')
@@ -41,15 +42,21 @@ def upgrade(ver, session):
 
         ver = 4
 
+    # Databases created fresh at v4 never ran the step above; the index is now declared on the model
+    if ver < 5:
+        if not index_exists('status_execution', 'ix_status_execution_task_id_start', session):
+            create_index('status_execution', session, 'task_id', 'start')
+        ver = 5
+
     return ver
 
 
 class StatusTask(Base):
     __tablename__ = 'status_task'
-    id = Column(Integer, primary_key=True)
-    name = Column('task', String)
-    executions = relationship(
-        'TaskExecution', backref='task', cascade='all, delete, delete-orphan', lazy='dynamic'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str | None] = mapped_column('task')
+    executions: DynamicMapped[TaskExecution] = relationship(
+        back_populates='task', cascade='all, delete-orphan'
     )
 
     def __repr__(self):
@@ -57,9 +64,9 @@ class StatusTask(Base):
 
     @hybrid_property
     def last_execution_time(self):
-        if self.executions.count() == 0:
-            return None
-        return max(execution.start for execution in self.executions)
+        return object_session(self).scalar(
+            select(func.max(TaskExecution.start)).where(TaskExecution.task_id == self.id)
+        )
 
     @last_execution_time.expression
     @classmethod
@@ -72,28 +79,29 @@ class StatusTask(Base):
         )
 
     def to_dict(self):
+        last_execution_time = self.last_execution_time
         return {
             'id': self.id,
             'name': self.name,
-            'last_execution_time': self.last_execution_time
-            and self.last_execution_time.astimezone(),
+            'last_execution_time': last_execution_time and last_execution_time.astimezone(),
         }
 
 
 class TaskExecution(Base):
     __tablename__ = 'status_execution'
-    id = Column(Integer, primary_key=True)
-    task_id = Column(Integer, ForeignKey('status_task.id'), index=True)
-
-    start = Column(DateTime)
-    end = Column(DateTime)
-    succeeded = Column(Boolean, default=True)
+    __table_args__ = (Index('ix_status_execution_task_id_start', 'task_id', 'start'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int | None] = mapped_column(ForeignKey('status_task.id'), index=True)
+    task: Mapped[StatusTask] = relationship(back_populates='executions')
+    start: Mapped[datetime | None]
+    end: Mapped[datetime | None]
+    succeeded: Mapped[bool | None] = mapped_column(default=True)
     # Entry amounts
-    produced = Column(Integer)
-    accepted = Column(Integer)
-    rejected = Column(Integer)
-    failed = Column(Integer)
-    abort_reason = Column(String, nullable=True)
+    produced: Mapped[int | None]
+    accepted: Mapped[int | None]
+    rejected: Mapped[int | None]
+    failed: Mapped[int | None]
+    abort_reason: Mapped[str | None]  # explicitly allows None
 
     def __repr__(self):
         return f'<TaskExecution(task_id={self.task_id},start={self.start},end={self.end},succeeded={self.succeeded},p={self.produced},a={self.accepted},r={self.rejected},f={self.failed},reason={self.abort_reason})>'
@@ -125,7 +133,7 @@ def db_cleanup(manager, session):
     result = (
         session
         .query(TaskExecution)
-        .filter(TaskExecution.start < datetime.datetime.now() - timedelta(days=365))
+        .filter(TaskExecution.start < datetime.now() - timedelta(days=365))
         .delete()
     )
     if result:

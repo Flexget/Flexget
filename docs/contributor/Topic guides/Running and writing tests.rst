@@ -298,7 +298,7 @@ Example:
 
 The ``inject`` will disable any other inputs in the task. It is possible to set
 arbitrary fields through inject much like with mock. See
-`full documentation <https://flexget.com/en/CLI/inject>`__.
+`full documentation <https://flexget.com/CLI/inject>`__.
 
 Commandline values
 ==================
