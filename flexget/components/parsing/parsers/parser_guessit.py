@@ -138,7 +138,7 @@ class ParserGuessit:
 
         return source
 
-    def _quality(self, guessit_result):
+    def _quality(self, guessit_result, data):
         """Generate a FlexGet Quality from a guessit result."""
         resolution = normalize_component(guessit_result.values_list.get('screen_size'))
         other = normalize_component(guessit_result.values_list.get('other'))
@@ -175,7 +175,14 @@ class ParserGuessit:
                     f'Guessit quality returned type {type(component)}: {component}. Expected str or list.',
                 )
 
-        return qualities.Quality(' '.join(flattened_qualities))
+        quality = qualities.Quality(' '.join(flattened_qualities))
+        # Guessit does not know all of our color ranges (e.g. HDR10+), so use our own parsing for
+        # those. The title is skipped, as it may contain something that looks like a color range.
+        title = guessit_result.matches['title']
+        color_range = qualities.Quality(data[title[0].end if title else 0 :]).color_range
+        if color_range:
+            quality.color_range = color_range
+        return quality
 
     # movie_parser API
     def parse_movie(self, data, **kwargs):
@@ -190,7 +197,7 @@ class ParserGuessit:
             name=guess_result.get('title'),
             year=guess_result.get('year'),
             proper_count=self._proper_count(guess_result),
-            quality=self._quality(guess_result),
+            quality=self._quality(guess_result, data),
             release_group=guess_result.get('release_group'),
             valid=bool(
                 guess_result.get('title')
@@ -288,7 +295,7 @@ class ParserGuessit:
             # guessit >=2.1.4 returns a list for multi-packs, but we just want the first one and the number of eps
             episode = episode[0]
         date = guess_result.get('date')
-        quality = self._quality(guess_result)
+        quality = self._quality(guess_result, data)
         proper_count = self._proper_count(guess_result)
         group = guess_result.get('release_group')
         # Validate group with from_group
