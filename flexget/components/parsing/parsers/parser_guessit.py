@@ -42,6 +42,8 @@ _id_regexps = Rebulk().functional(
 
 
 def rules_builder(config):
+    # DDPA is Dolby Digital Plus with Atmos, guessit does not know about it
+    config['audio_codec']['audio_codec']['Dolby Digital Plus']['string'].append('DDPA')
     rebulk = rebulk_builder(config)
     rebulk.rebulk(_id_regexps)
     return rebulk
