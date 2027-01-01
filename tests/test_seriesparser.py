@@ -797,6 +797,7 @@ class TestSeriesParser:
             ('[Grp] Show Name 2nd Season - 05 [1080p].mkv', 2, 5, 0),
             ('[Grp] Show Name S2 Part 2 - 05 [1080p].mkv', 2, 5, 0),
             ('Show Name 2024 - 05 1080p', 1, 5, 0),
+            ('Show Name - 02 - Extra Time [1080p]', 1, 2, 0),
             # Regular numbering is supported as well
             ('Show Name S02E05 1080p WEB', 2, 5, 0),
             ('Show Name S02E05 - 24 Hours 1080p WEB', 2, 5, 0),
@@ -838,7 +839,18 @@ class TestSeriesParser:
     def test_anime_mode_invalid(self, parse_invalid, title):
         parse_invalid('Show Name', title, identified_by='anime')
 
-    @pytest.mark.parametrize('title', ['Show Name - OVA 2 [1080p]', 'Show Name OVA - 02 [1080p]'])
+    @pytest.mark.parametrize(
+        'title',
+        [
+            'Show Name - OVA 2 [1080p]',
+            'Show Name OVA - 02 [1080p]',
+            'Show Name OAD - 02 [1080p]',
+            'Show Name Specials - 02 [1080p]',
+            'Show Name - Extra - 02 [1080p]',
+            'Show Name - Bonus - 02 [1080p]',
+            'Show Name Omake - 02 [1080p]',
+        ],
+    )
     def test_anime_mode_special(self, parse, title):
         """Specials must not be mistaken for regular episodes."""
         s = parse(title, name='Show Name', identified_by='anime')

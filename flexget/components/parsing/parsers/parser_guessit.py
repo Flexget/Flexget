@@ -223,26 +223,27 @@ class ParserGuessit:
         if parse_type:
             guessit_options['type'] = parse_type
 
+        name = kwargs.get('name')
+        identified_by = kwargs.get('identified_by', 'auto')
+        anime_match = None
+        if identified_by == 'anime' and name:
+            name_end = self._find_name_end(data, guessit_options)
+            if name_end:
+                try:
+                    anime_match = parse_anime_episode(
+                        data[name_end:], strict=kwargs.get('strict_name', False)
+                    )
+                except ValueError as e:
+                    logger.debug('Not parsing `{}`: {}', data, e)
+                    return SeriesParseResult(data=data, valid=False)
+
         try:
             guess_result = guessit_api.guessit(data, options=guessit_options)
         except GuessitException:
             logger.warning('Parsing {} with guessit failed. Most likely a unicode error.', data)
             return SeriesParseResult(data=data, valid=False)
 
-        name = kwargs.get('name')
-        name_end = self._find_name_end(data, guessit_options) if name else 0
-        identified_by = kwargs.get('identified_by', 'auto')
-        anime_match = None
-        if identified_by == 'anime' and name_end:
-            try:
-                anime_match = parse_anime_episode(
-                    data[name_end:], strict=bool(kwargs.get('strict_name'))
-                )
-            except ValueError as e:
-                logger.debug('Not parsing `{}`: {}', data, e)
-                return SeriesParseResult(data=data, valid=False)
-
-        if guess_result.get('type') != 'episode' and not anime_match:
+        if guess_result.get('type') != 'episode':
             valid = False
 
         country = str(guess_result.get('country', ''))
@@ -273,7 +274,9 @@ class ParserGuessit:
                         continue
                     break
             # Check the name doesn't end mid-word (guessit might put the border before or after the space after title)
-            if (data[title_end - 1].isalnum() and len(data) <= title_end) or not name_end:
+            if (data[title_end - 1].isalnum() and len(data) <= title_end) or not (
+                anime_match or self._find_name_end(data, guessit_options)
+            ):
                 valid = False
             # If we are in exact mode, make sure there is nothing after the title
             if kwargs.get('strict_name') and not anime_match:
