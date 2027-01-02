@@ -889,6 +889,8 @@ class TestSeriesParser:
         [
             ('Show(US)', 'Show US S01E02'),
             ('Show(US)', 'Show S01E02'),
+            ('Foo And Bar', 'Foo & Bar S01E02'),
+            ('FOO AND BAR', 'Foo & Bar S01E02'),
         ],
     )
     def test_name_matching(self, parse_valid, name, title):

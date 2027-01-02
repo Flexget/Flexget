@@ -40,7 +40,7 @@ def name_to_re(name, ignore_prefixes=None, parser=None):
     res = re.sub(re.compile(blank + '+'), ' ', name)
     res = res.strip()
     # accept either '&' or 'and'
-    res = re.sub(' (&|and) ', ' (?:and|&) ', res)
+    res = re.sub(' (&|and) ', ' (?:and|&) ', res, flags=re.IGNORECASE)
     # The replacement has a regex escape in it (\w) which needs to be escaped again in python 3.7+
     res = re.sub(' +', blank.replace('\\', '\\\\') + '*', res)
     if parenthetical:
