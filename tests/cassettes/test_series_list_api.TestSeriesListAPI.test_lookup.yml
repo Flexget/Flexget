@@ -1,0 +1,239 @@
+interactions:
+- request:
+    body: null
+    headers:
+      Content-Type:
+      - application/json
+      trakt-api-key:
+      - 57e188bcb9750c79ed452e1674925bc6848bd126e02bb15350211be74c6547af
+      trakt-api-version:
+      - '2'
+    method: GET
+    uri: https://api.trakt.tv/search/show?query=breaking+b&limit=10
+  response:
+    body:
+      string: "[{\"score\":1157451437081364500,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt0903747\",\"plex\":{\"guid\":\"5d9c083402391c001f583d09\",\"slug\":\"breaking-bad\"},\"slug\":\"breaking-bad\",\"tmdb\":1396,\"tvdb\":81189,\"trakt\":1388},\"airs\":{\"day\":\"Sunday\",\"time\":\"21:00\",\"timezone\":\"America/New_York\"},\"year\":2008,\"title\":\"Breaking
+        Bad\",\"votes\":76905,\"colors\":{\"poster\":[\"#A5AF96\",\"#272A2E\"]},\"ending\":\"concluded\",\"genres\":[\"drama\",\"crime\"],\"images\":{\"logo\":[\"media.trakt.tv/shows/1388/medium/logo.webp\"],\"thumb\":[\"media.trakt.tv/shows/1388/medium/thumb.webp\"],\"banner\":[\"media.trakt.tv/shows/1388/medium/banner.webp\"],\"fanart\":[\"media.trakt.tv/shows/1388/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/1388/medium/poster.webp\"],\"clearart\":[\"media.trakt.tv/shows/1388/medium/clearart.webp\"]},\"rating\":9.319686889648438,\"status\":\"ended\",\"country\":\"us\",\"network\":\"AMC\",\"runtime\":50,\"tagline\":\"Change
+        the equation.\",\"trailer\":\"https://youtube.com/watch?v=VFkjBy2b50Q\",\"homepage\":\"https://www.sonypictures.com/tv/breakingbad\",\"language\":\"en\",\"overview\":\"Walter
+        White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer
+        and given a prognosis of only two years left to live. He becomes filled with
+        a sense of fearlessness and an unrelenting desire to secure his family's financial
+        future at any cost as he enters the dangerous world of drugs and crime.\",\"languages\":[\"en\",\"de\",\"es\"],\"subgenres\":[\"dark-comedy\",\"psychological-thriller\",\"psychological-drama\",\"tragedy\",\"neo-western\",\"drug-crime\"],\"last_aired\":\"2013-09-30T01:00:00.000Z\",\"social_ids\":{\"twitter\":\"BreakingBad\",\"facebook\":\"BreakingBad\",\"instagram\":\"breakingbad\",\"wikipedia\":\"Breaking_Bad\"},\"updated_at\":\"2026-12-23T08:04:29.000Z\",\"first_aired\":\"2008-01-21T02:00:00.000Z\",\"certification\":\"TV-MA\",\"comment_count\":590,\"total_runtime\":2995,\"aired_episodes\":62,\"original_title\":\"Breaking
+        Bad\",\"available_translations\":[\"ar\",\"az\",\"be\",\"bg\",\"bn\",\"bs\",\"ca\",\"cs\",\"da\",\"de\",\"el\",\"en\",\"es\",\"et\",\"fa\",\"fi\",\"fr\",\"he\",\"hi\",\"hr\",\"hu\",\"hy\",\"id\",\"it\",\"ja\",\"ka\",\"kk\",\"kn\",\"ko\",\"ku\",\"ky\",\"lt\",\"lv\",\"mk\",\"ml\",\"ne\",\"nl\",\"no\",\"pa\",\"pl\",\"pt\",\"ro\",\"ru\",\"si\",\"sk\",\"sl\",\"sr\",\"sv\",\"ta\",\"th\",\"tr\",\"tt\",\"ug\",\"uk\",\"ur\",\"vi\",\"zh\"]}},{\"score\":1157451437081364500,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt21806310\",\"plex\":{\"guid\":\"62fd1595cb0699150b1c68f9\",\"slug\":\"breaking-bear\"},\"slug\":\"breaking-bear\",\"tmdb\":208208,\"tvdb\":423510,\"trakt\":274835},\"airs\":{\"day\":\"Friday\",\"time\":\"00:00\",\"timezone\":\"America/New_York\"},\"year\":2026,\"title\":\"Breaking
+        Bear\",\"votes\":34,\"colors\":{\"poster\":[\"#7C8353\",\"#24C9DA\"]},\"ending\":null,\"genres\":[\"comedy\",\"animation\",\"crime\"],\"images\":{\"logo\":[\"media.trakt.tv/shows/274835/medium/logo.webp\"],\"thumb\":[],\"banner\":[],\"fanart\":[\"media.trakt.tv/shows/274835/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/274835/medium/poster.webp\"],\"clearart\":[]},\"rating\":6.38239049911499,\"status\":\"returning
+        series\",\"country\":\"us\",\"network\":\"Tubi\",\"runtime\":25,\"tagline\":\"WARNING:
+        The most f***ed-up bears on TV.\",\"trailer\":\"https://youtube.com/watch?v=aIr0coo0Hts\",\"homepage\":null,\"language\":\"en\",\"overview\":\"The
+        escapades of three bear siblings who decide they have to start selling drugs
+        in order to raise money and save their home after gas companies start fracking
+        next to their cave. The bears soon enlist other forest animals in a scheme
+        that will pit them against oil companies, The Russian Mafia, local Hell\u2019s
+        Angels and polar bears who hate anything that isn\u2019t white.\",\"languages\":[\"en\"],\"subgenres\":[\"adult-animation\",\"sitcom\",\"dark-comedy\",\"mafia\",\"organized-crime\"],\"last_aired\":\"2026-07-31T04:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":\"breakingbearseries\",\"wikipedia\":null},\"updated_at\":\"2026-12-22T20:34:57.000Z\",\"first_aired\":\"2026-07-24T04:00:00.000Z\",\"certification\":\"TV-MA\",\"comment_count\":0,\"total_runtime\":198,\"aired_episodes\":8,\"original_title\":\"Breaking
+        Bear\",\"available_translations\":[\"en\",\"he\",\"nl\",\"ru\"]}},{\"score\":1157451437081364500,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt14760138\",\"plex\":{\"guid\":\"602404b03ad993002d754bf7\",\"slug\":\"breaking-bobby-bones\"},\"slug\":\"breaking-bobby-bones\",\"tmdb\":118454,\"tvdb\":397692,\"trakt\":174500},\"airs\":{\"day\":\"Sunday\",\"time\":\"22:00\",\"timezone\":\"America/New_York\"},\"year\":2021,\"title\":\"Breaking
+        Bobby Bones\",\"votes\":8,\"colors\":{\"poster\":[\"#BAA38D\",\"#3C4138\"]},\"ending\":null,\"genres\":[\"documentary\"],\"images\":{\"logo\":[],\"thumb\":[],\"banner\":[],\"fanart\":[\"media.trakt.tv/shows/174500/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/174500/medium/poster.webp\"],\"clearart\":[]},\"rating\":5,\"status\":\"returning
+        series\",\"country\":\"us\",\"network\":\"National Geographic\",\"runtime\":23,\"tagline\":\"\",\"trailer\":\"https://youtube.com/watch?v=nxMGX6ffveA\",\"homepage\":null,\"language\":\"en\",\"overview\":\"Bobby
+        Bones crisscrosses the country to meet everyday heroes who have extraordinary
+        jobs, hobbies and abilities, welcoming him with open arms to give him a crash
+        course in their specialized skills.\",\"languages\":[\"en\"],\"subgenres\":[],\"last_aired\":\"2021-07-19T02:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":null,\"wikipedia\":null},\"updated_at\":\"2026-02-11T21:59:47.000Z\",\"first_aired\":\"2021-06-01T02:00:00.000Z\",\"certification\":null,\"comment_count\":0,\"total_runtime\":368,\"aired_episodes\":16,\"original_title\":\"Breaking
+        Bobby Bones\",\"available_translations\":[\"en\",\"ko\",\"pt\"]}},{\"score\":1157451436947146800,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt5496320\",\"plex\":{\"guid\":\"5d9c08154eefaa001f5d5567\",\"slug\":\"bear-grylls-breaking-point\"},\"slug\":\"bear-grylls-breaking-point-2015\",\"tmdb\":64789,\"tvdb\":292916,\"trakt\":96825},\"airs\":{\"day\":\"Monday\",\"time\":\"00:00\",\"timezone\":\"Europe/London\"},\"year\":2015,\"title\":\"Bear
+        Grylls: Breaking Point\",\"votes\":6,\"colors\":{\"poster\":[\"#B0A491\",\"#1B1822\"]},\"ending\":null,\"genres\":[\"reality\",\"documentary\"],\"images\":{\"logo\":[],\"thumb\":[],\"banner\":[],\"fanart\":[\"media.trakt.tv/shows/96825/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/96825/medium/poster.webp\"],\"clearart\":[]},\"rating\":2.666670083999634,\"status\":\"ended\",\"country\":\"gb\",\"network\":\"Discovery\",\"runtime\":44,\"tagline\":\"\",\"trailer\":null,\"homepage\":\"https://www.discoveryuk.com/shows/bear-grylls-breaking-point\",\"language\":\"en\",\"overview\":\"12
+        ordinary people confront their extraordinary fears in some of the toughest
+        places on Earth. Bear's reputation is on the line in each challenging episode
+        as he helps two people to face the phobias and anxieties that dominate their
+        lives.\",\"languages\":[\"en\"],\"subgenres\":[],\"last_aired\":\"2015-04-05T23:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":null,\"wikipedia\":null},\"updated_at\":\"2026-02-16T12:44:15.000Z\",\"first_aired\":\"2015-03-02T00:00:00.000Z\",\"certification\":null,\"comment_count\":0,\"total_runtime\":264,\"aired_episodes\":6,\"original_title\":\"Bear
+        Grylls: Breaking Point\",\"available_translations\":[\"cs\",\"de\",\"en\",\"es\",\"fi\",\"hu\",\"pt\",\"zh\"]}},{\"score\":1157451436947146800,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt2930578\",\"plex\":{\"guid\":null,\"slug\":null},\"slug\":\"breaking-amish-brave-new-world\",\"tmdb\":117769,\"tvdb\":271015,\"trakt\":71769},\"airs\":{\"day\":\"Sunday\",\"time\":\"22:00\",\"timezone\":\"America/New_York\"},\"year\":2013,\"title\":\"Breaking
+        Amish: Brave New World\",\"votes\":14,\"colors\":{\"poster\":[\"#E3E3E1\",\"#645A4A\"]},\"ending\":null,\"genres\":[\"reality\"],\"images\":{\"logo\":[],\"thumb\":[],\"banner\":[],\"fanart\":[],\"poster\":[\"media.trakt.tv/shows/71769/medium/poster.webp\"],\"clearart\":[]},\"rating\":5.571430206298828,\"status\":\"ended\",\"country\":\"us\",\"network\":\"TLC\",\"runtime\":0,\"tagline\":\"\",\"trailer\":null,\"homepage\":null,\"language\":\"en\",\"overview\":\"Breaking
+        Amish: Brave New World is an American reality television series on TLC. The
+        series is a spin-off of Breaking Amish and encompasses the original cast from
+        season one as they relocate and reside in Pinecraft - a small neighborhood
+        located within Sarasota, Florida where there is a community of ex-Amish and
+        Amish. It chronicles the lives of the cast as they endure the realities of
+        living in new surroundings and face new situations involving work, friendship,
+        romance, and lifestyle. It also includes the drama that develops between cast
+        members as they undergo various experiences.\",\"languages\":[\"en\"],\"subgenres\":[],\"last_aired\":\"2013-07-15T02:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":null,\"wikipedia\":null},\"updated_at\":\"2025-09-29T06:14:59.000Z\",\"first_aired\":\"2013-05-13T02:00:00.000Z\",\"certification\":null,\"comment_count\":0,\"total_runtime\":421,\"aired_episodes\":10,\"original_title\":\"Breaking
+        Amish: Brave New World\",\"available_translations\":[\"en\"]}},{\"score\":1157451436947146800,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt34745910\",\"plex\":{\"guid\":\"674a09e29b1e26aaaea1e021\",\"slug\":\"breaking-the-bank-one-trader-50-billion\"},\"slug\":\"breaking-the-bank-one-trader-50-billion\",\"tmdb\":277028,\"tvdb\":457243,\"trakt\":263744},\"airs\":{\"day\":\"Tuesday\",\"time\":\"00:00\",\"timezone\":\"Europe/Paris\"},\"year\":2024,\"title\":\"Breaking
+        the Bank: One Trader, 50 Billion\",\"votes\":39,\"colors\":{\"poster\":[\"#BA6D6D\",\"#251616\"]},\"ending\":null,\"genres\":[\"documentary\",\"crime\"],\"images\":{\"logo\":[\"media.trakt.tv/shows/263744/medium/logo.webp\"],\"thumb\":[],\"banner\":[],\"fanart\":[\"media.trakt.tv/shows/263744/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/263744/medium/poster.webp\"],\"clearart\":[]},\"rating\":7.410257816314697,\"status\":\"ended\",\"country\":\"fr\",\"network\":\"Max\",\"runtime\":45,\"tagline\":\"\",\"trailer\":null,\"homepage\":\"https://www.max.com/fr/fr/shows/breaking-the-bank-one-trader-50-billion/d9033a7f-49e5-4d10-9f5f-a6dacd6564ed\",\"language\":\"fr\",\"overview\":\"J\xE9r\xF4me
+        Kerviel \u2013 the trader who hid \u20AC50 billion in trades at a major international
+        bank \u2013 and his former superiors reveal all sides of the scandal.\",\"languages\":[\"fr\"],\"subgenres\":[],\"last_aired\":\"2024-11-28T23:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":null,\"wikipedia\":null},\"updated_at\":\"2026-12-03T08:04:08.000Z\",\"first_aired\":\"2024-11-28T23:00:00.000Z\",\"certification\":\"TV-MA\",\"comment_count\":0,\"total_runtime\":184,\"aired_episodes\":4,\"original_title\":\"Kerviel
+        : Un trader, 50 milliards\",\"available_translations\":[\"da\",\"en\",\"es\",\"fi\",\"fr\",\"lv\",\"nl\",\"pl\",\"pt\",\"sl\",\"tr\",\"zh\"]}},{\"score\":1157451436947146800,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt8068670\",\"plex\":{\"guid\":\"5d9c0902ba6eb9001fbae562\",\"slug\":\"breaking-the-band\"},\"slug\":\"breaking-the-band\",\"tmdb\":80106,\"tvdb\":348998,\"trakt\":132540},\"airs\":{\"day\":\"Sunday\",\"time\":\"20:00\",\"timezone\":\"America/New_York\"},\"year\":2018,\"title\":\"Breaking
+        The Band\",\"votes\":9,\"colors\":{\"poster\":[\"#DDDDDE\",\"#29292B\"]},\"ending\":null,\"genres\":[\"documentary\",\"reality\"],\"images\":{\"logo\":[],\"thumb\":[],\"banner\":[],\"fanart\":[\"media.trakt.tv/shows/132540/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/132540/medium/poster.webp\"],\"clearart\":[]},\"rating\":5.55555534362793,\"status\":\"returning
+        series\",\"country\":\"us\",\"network\":\"ReelzChannel\",\"runtime\":45,\"tagline\":\"\",\"trailer\":null,\"homepage\":\"https://www.reelz.com/breaking-the-band/\",\"language\":\"en\",\"overview\":\"Sold
+        out tours, chart-topping hits, and runaway world domination can all mean nothing
+        when you\u2019re in a band on the brink of collapse. Tempers flare, arguments
+        erupt and the sweet sound of musical success comes to an abrupt end. Breaking
+        the Band shows the battling egos, power struggles and inter-band rivalries
+        that split up The Beatles, The Supremes, Fleetwood Mac, The Eagles, The Beach
+        Boys, N.W.A, Van Halen and Sonny and Cher. From crippling drug addictions
+        to scandalous affairs Breaking the Band uncovers the incredible true stories
+        by recreating the key moments the cameras missed in addition to using rare
+        band interviews and off-stage footage to piece together each dramatic tale.\",\"languages\":[\"en\"],\"subgenres\":[],\"last_aired\":\"2022-06-27T00:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":null,\"wikipedia\":null},\"updated_at\":\"2026-02-14T12:15:03.000Z\",\"first_aired\":\"2018-06-11T00:00:00.000Z\",\"certification\":\"TV-PG\",\"comment_count\":0,\"total_runtime\":2304,\"aired_episodes\":44,\"original_title\":\"Breaking
+        The Band\",\"available_translations\":[\"en\"]}},{\"score\":1157451436947146800,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt32926740\",\"plex\":{\"guid\":\"6669925934feae119d32920e\",\"slug\":\"breaking-dad-britains-unlikeliest-drug-dealer-1\"},\"slug\":\"breaking-dad-britain-s-unlikeliest-drug-dealer\",\"tmdb\":256681,\"tvdb\":451125,\"trakt\":244036},\"airs\":{\"day\":\"Tuesday\",\"time\":\"00:00\",\"timezone\":\"Europe/London\"},\"year\":2024,\"title\":\"Breaking
+        Dad: Britain\u2019s Unlikeliest Drug Dealer\",\"votes\":4,\"colors\":{\"poster\":[\"#A3274E\",\"#662934\"]},\"ending\":null,\"genres\":[\"documentary\"],\"images\":{\"logo\":[],\"thumb\":[],\"banner\":[],\"fanart\":[\"media.trakt.tv/shows/244036/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/244036/medium/poster.webp\"],\"clearart\":[]},\"rating\":7.250002384185791,\"status\":\"returning
+        series\",\"country\":\"gb\",\"network\":null,\"runtime\":0,\"tagline\":\"\",\"trailer\":\"https://youtube.com/watch?v=mrMCi6IBHb4\",\"homepage\":null,\"language\":\"en\",\"overview\":\"How
+        Richard Lubbock, a mild-mannered, North London, Jewish family-man became Britain\u2019s
+        biggest meth dealer is now revealed for the first time in these two gripping
+        one-hour films.\",\"languages\":[\"en\"],\"subgenres\":[],\"last_aired\":\"2024-06-09T23:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":null,\"wikipedia\":null},\"updated_at\":\"2026-02-11T23:38:10.000Z\",\"first_aired\":\"2024-06-09T23:00:00.000Z\",\"certification\":null,\"comment_count\":0,\"total_runtime\":99,\"aired_episodes\":2,\"original_title\":\"Breaking
+        Dad: Britain\u2019s Unlikeliest Drug Dealer\",\"available_translations\":[\"en\",\"he\"]}},{\"score\":1157451436947146800,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt31392119\",\"plex\":{\"guid\":\"68f02b2570c8d9539206b74a\",\"slug\":\"the-bad-guys-breaking-in-1\"},\"slug\":\"the-bad-guys-the-series\",\"tmdb\":302540,\"tvdb\":469095,\"trakt\":301895},\"airs\":{\"day\":\"Thursday\",\"time\":\"03:00\",\"timezone\":\"America/New_York\"},\"year\":2025,\"title\":\"The
+        Bad Guys: The Series\",\"votes\":139,\"colors\":{\"poster\":[\"#F6F5F3\",\"#6A5947\"]},\"ending\":null,\"genres\":[\"animation\",\"crime\",\"comedy\",\"family\"],\"images\":{\"logo\":[\"media.trakt.tv/shows/301895/medium/logo.webp\"],\"thumb\":[],\"banner\":[],\"fanart\":[\"media.trakt.tv/shows/301895/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/301895/medium/poster.webp\"],\"clearart\":[]},\"rating\":7.798557281494141,\"status\":\"ended\",\"country\":\"us\",\"network\":\"Netflix\",\"runtime\":25,\"tagline\":\"The
+        Bad Guys are back!\",\"trailer\":\"https://youtube.com/watch?v=o6HXxD6CcLg\",\"homepage\":\"https://www.netflix.com/title/81488214\",\"language\":\"en\",\"overview\":\"How
+        did the Bad Guys break into the bad guy business in the first place? Find
+        out in this hilarious prequel series set before the hit films.\",\"languages\":[\"en\"],\"subgenres\":[\"computer-animation\"],\"last_aired\":\"2026-04-02T07:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":null,\"wikipedia\":\"The_Bad_Guys:_The_Series\"},\"updated_at\":\"2026-12-13T09:34:49.000Z\",\"first_aired\":\"2025-11-06T08:00:00.000Z\",\"certification\":\"TV-Y7\",\"comment_count\":0,\"total_runtime\":473,\"aired_episodes\":19,\"original_title\":\"The
+        Bad Guys: The Series\",\"available_translations\":[\"ar\",\"bg\",\"cs\",\"da\",\"de\",\"el\",\"en\",\"es\",\"fa\",\"fi\",\"fr\",\"he\",\"hi\",\"hr\",\"hu\",\"id\",\"it\",\"ja\",\"ko\",\"ms\",\"nl\",\"no\",\"pl\",\"pt\",\"ro\",\"ru\",\"sl\",\"sv\",\"th\",\"tl\",\"tr\",\"uk\",\"vi\",\"zh\"]}},{\"score\":1157451436947146800,\"type\":\"show\",\"show\":{\"ids\":{\"imdb\":\"tt2386354\",\"plex\":{\"guid\":\"5d9c07ed705e7a001e6ccb81\",\"slug\":\"breaking-amish\"},\"slug\":\"breaking-amish\",\"tmdb\":45754,\"tvdb\":261926,\"trakt\":45502},\"airs\":{\"day\":\"Sunday\",\"time\":\"22:00\",\"timezone\":\"America/New_York\"},\"year\":2012,\"title\":\"Breaking
+        Amish\",\"votes\":86,\"colors\":{\"poster\":[\"#AFA352\",\"#3E441B\"]},\"ending\":null,\"genres\":[\"documentary\"],\"images\":{\"logo\":[\"media.trakt.tv/shows/45502/medium/logo.webp\"],\"thumb\":[],\"banner\":[],\"fanart\":[\"media.trakt.tv/shows/45502/medium/fanart.webp\"],\"poster\":[\"media.trakt.tv/shows/45502/medium/poster.webp\"],\"clearart\":[]},\"rating\":5.627902030944824,\"status\":\"ended\",\"country\":\"us\",\"network\":\"TLC\",\"runtime\":43,\"tagline\":\"\",\"trailer\":null,\"homepage\":\"https://www.tlc.com/tv-shows/breaking-amish/\",\"language\":\"en\",\"overview\":\"Temptations
+        abound as a group of young Amish explore life beyond their Amish culture.
+        Ultimately, they will make the biggest decision of their lives \u2013 to remain
+        Amish/Mennonite or become English and face the consequences of being shunned
+        by their family and friends.\",\"languages\":[\"en\"],\"subgenres\":[],\"last_aired\":\"2014-11-21T03:00:00.000Z\",\"social_ids\":{\"twitter\":null,\"facebook\":null,\"instagram\":null,\"wikipedia\":\"Breaking_Amish\"},\"updated_at\":\"2026-09-04T08:01:15.000Z\",\"first_aired\":\"2012-09-10T02:00:00.000Z\",\"certification\":\"TV-14\",\"comment_count\":2,\"total_runtime\":1978,\"aired_episodes\":46,\"original_title\":\"Breaking
+        Amish\",\"available_translations\":[\"en\",\"es\",\"fi\",\"pt\",\"ro\"]}}]"
+    headers:
+      Access-Control-Allow-Origin:
+      - '*'
+      Access-Control-Expose-Headers:
+      - X-Pagination-Page,X-Pagination-Page-Count,X-Pagination-Limit,X-Pagination-Item-Count,X-Trending-User-Count,X-Start-Date,X-End-Date,X-Sort-By,X-Sort-How,X-List-Total-Runtime,X-Watch-Pace,X-Private-User,X-Visitor-Depth,X-Ratelimit,Retry-After,X-Upgrade-URL,X-Account-Limit,X-VIP-User,X-Applied-Sort-By,X-Applied-Sort-How,X-Recommendation-Mode,X-Search-Ignored-Types,Cache-Control,Pragma,Expires,Deprecation
+      CF-RAY:
+      - a6e6349cc923c8ec-TXL
+      Cache-Control:
+      - public, max-age=1800, s-maxage=21600
+      Cache-Tag:
+      - search,search_media,show,resource:show:1388,resource:show:274835,resource:show:174500,resource:show:96825,resource:show:71769,resource:show:263744,resource:show:132540,resource:show:244036,resource:show:301895,resource:show:45502
+      Cf-Placement:
+      - remote-IAD
+      Connection:
+      - keep-alive
+      Content-Length:
+      - '16733'
+      Content-Type:
+      - application/json; charset=utf-8
+      Date:
+      - Wed, 23 Dec 2026 09:05:37 GMT
+      Server:
+      - cloudflare
+      Vary:
+      - Origin, accept-encoding
+      X-Content-Type-Options:
+      - nosniff
+      X-Download-Options:
+      - noopen
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-Permitted-Cross-Domain-Policies:
+      - none
+      alt-svc:
+      - h3=":443"; ma=86400
+      x-pagination-item-count:
+      - '10'
+      x-pagination-limit:
+      - '10'
+      x-pagination-page:
+      - '1'
+      x-pagination-page-count:
+      - '1'
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Content-Type:
+      - application/json
+      trakt-api-key:
+      - 57e188bcb9750c79ed452e1674925bc6848bd126e02bb15350211be74c6547af
+      trakt-api-version:
+      - '2'
+    method: GET
+    uri: https://api.trakt.tv/search/show?query=zzqqxxyy&limit=10
+  response:
+    body:
+      string: '[]'
+    headers:
+      Accept-Ranges:
+      - bytes
+      Access-Control-Allow-Origin:
+      - '*'
+      Access-Control-Expose-Headers:
+      - X-Pagination-Page,X-Pagination-Page-Count,X-Pagination-Limit,X-Pagination-Item-Count,X-Trending-User-Count,X-Start-Date,X-End-Date,X-Sort-By,X-Sort-How,X-List-Total-Runtime,X-Watch-Pace,X-Private-User,X-Visitor-Depth,X-Ratelimit,Retry-After,X-Upgrade-URL,X-Account-Limit,X-VIP-User,X-Applied-Sort-By,X-Applied-Sort-How,X-Recommendation-Mode,X-Search-Ignored-Types,Cache-Control,Pragma,Expires,Deprecation
+      Age:
+      - '40'
+      CF-Cache-Status:
+      - HIT
+      CF-Ray:
+      - a6e634a93b2f9329-HEL
+      Cache-Control:
+      - public, max-age=86400, s-maxage=21600
+      Cf-Placement:
+      - remote-IAD
+      Connection:
+      - keep-alive
+      Content-Length:
+      - '2'
+      Content-Type:
+      - application/json; charset=utf-8
+      Date:
+      - Wed, 23 Dec 2026 09:05:38 GMT
+      Last-Modified:
+      - Wed, 23 Dec 2026 09:04:58 GMT
+      Server:
+      - cloudflare
+      Vary:
+      - Origin, accept-encoding
+      X-Content-Type-Options:
+      - nosniff
+      X-Download-Options:
+      - noopen
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-Permitted-Cross-Domain-Policies:
+      - none
+      alt-svc:
+      - h3=":443"; ma=86400
+      cache-tag:
+      - search,search_media,show
+      x-pagination-item-count:
+      - '0'
+      x-pagination-limit:
+      - '10'
+      x-pagination-page:
+      - '1'
+      x-pagination-page-count:
+      - '0'
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - '*/*'
+      Accept-Encoding:
+      - gzip, deflate, br, zstd
+      Connection:
+      - keep-alive
+      User-Agent:
+      - FlexGet/3.22.25.dev (www.flexget.com)
+    method: GET
+    uri: https://api.tvmaze.com/search/shows?q=zzqqxxyy
+  response:
+    body:
+      string: '[]'
+    headers:
+      Access-Control-Allow-Origin:
+      - '*'
+      Cache-Control:
+      - public, max-age=3600
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 23 Dec 2026 09:05:39 GMT
+      Server:
+      - nginx/1.24.0 (Ubuntu)
+      Transfer-Encoding:
+      - chunked
+      Vary:
+      - Accept-Encoding
+    status:
+      code: 200
+      message: OK
+version: 1

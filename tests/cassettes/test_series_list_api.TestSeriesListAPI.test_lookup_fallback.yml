@@ -1,0 +1,131 @@
+interactions:
+- request:
+    body: null
+    headers:
+      Accept:
+      - '*/*'
+      Accept-Encoding:
+      - gzip, deflate, br, zstd
+      Connection:
+      - keep-alive
+      User-Agent:
+      - FlexGet/3.22.25.dev (www.flexget.com)
+    method: GET
+    uri: https://api.tvmaze.com/search/shows?q=castle
+  response:
+    body:
+      string: "[{\"score\":0.89027154,\"show\":{\"id\":68,\"url\":\"https://www.tvmaze.com/shows/68/castle\",\"name\":\"Castle\",\"type\":\"Scripted\",\"language\":\"English\",\"genres\":[\"Drama\",\"Crime\",\"Mystery\"],\"status\":\"Ended\",\"runtime\":40,\"averageRuntime\":60,\"premiered\":\"2009-03-09\",\"ended\":\"2016-05-16\",\"officialSite\":\"http://abc.go.com/shows/castle\",\"schedule\":{\"time\":\"22:00\",\"days\":[\"Monday\"]},\"rating\":{\"average\":8.2},\"weight\":99,\"network\":{\"id\":3,\"name\":\"ABC\",\"country\":{\"name\":\"United
+        States\",\"code\":\"US\",\"timezone\":\"America/New_York\"},\"officialSite\":\"https://abc.com/\"},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":19267,\"thetvdb\":83462,\"imdb\":\"tt1219024\"},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/13/34761.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/13/34761.jpg\"},\"summary\":\"<p><b>Castle</b>
+        follows Rick Castle who is one of the world's most successful crime authors.
+        But when his rock star lifestyle isn't enough, this bad boy goes looking for
+        new trouble and finds it working with smart, beautiful Detective Kate Beckett.
+        Inspired by her professional record and intrigued by her buttoned-up personality,
+        Castle's found the model for his bold new character whether she likes it or
+        not. Now with the mayor's permission, Castle is helping solve crime with his
+        own twist.</p>\",\"updated\":1787111207,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/68\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/677824\",\"name\":\"Crossfire\"}}}},{\"score\":0.8102814,\"show\":{\"id\":31164,\"url\":\"https://www.tvmaze.com/shows/31164/castle\",\"name\":\"Castle\",\"type\":\"Documentary\",\"language\":\"English\",\"genres\":[\"History\"],\"status\":\"Ended\",\"runtime\":60,\"averageRuntime\":60,\"premiered\":\"2003-05-08\",\"ended\":\"2003-06-12\",\"officialSite\":null,\"schedule\":{\"time\":\"20:00\",\"days\":[\"Thursday\"]},\"rating\":{\"average\":null},\"weight\":25,\"network\":{\"id\":45,\"name\":\"Channel
+        4\",\"country\":{\"name\":\"United Kingdom\",\"code\":\"GB\",\"timezone\":\"Europe/London\"},\"officialSite\":\"https://www.channel4.com/\"},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":null,\"thetvdb\":82607,\"imdb\":null},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/124/310885.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/124/310885.jpg\"},\"summary\":\"<p><b>Castle</b>
+        presenter and historian Marc Morris introduces us to 10 of the best-preserved
+        examples across the United Kingdom. Castles were both a fortress and a home.
+        Built to withstand armed assault they also housed elegant ladies, poets, priests,
+        children and animals - as well as brutish warriors.</p>\",\"updated\":1502742277,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/31164\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/1274884\",\"name\":\"Castles
+        and the English Civil War\"}}}},{\"score\":0.68208516,\"show\":{\"id\":25414,\"url\":\"https://www.tvmaze.com/shows/25414/castle-rock\",\"name\":\"Castle
+        Rock\",\"type\":\"Scripted\",\"language\":\"English\",\"genres\":[\"Drama\",\"Horror\",\"Thriller\"],\"status\":\"Ended\",\"runtime\":null,\"averageRuntime\":49,\"premiered\":\"2018-07-25\",\"ended\":\"2019-12-11\",\"officialSite\":\"https://www.hulu.com/castle-rock\",\"schedule\":{\"time\":\"\",\"days\":[]},\"rating\":{\"average\":7.1},\"weight\":97,\"network\":null,\"webChannel\":{\"id\":2,\"name\":\"Hulu\",\"country\":{\"name\":\"United
+        States\",\"code\":\"US\",\"timezone\":\"America/New_York\"},\"officialSite\":\"https://www.hulu.com/\"},\"dvdCountry\":null,\"externals\":{\"tvrage\":null,\"thetvdb\":331600,\"imdb\":\"tt6548228\"},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/214/536992.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/214/536992.jpg\"},\"summary\":\"<p>A
+        psychological-horror series set in the Stephen King multiverse, <b>Castle
+        Rock</b> combines the mythological scale and intimate character storytelling
+        of King's best-loved works, weaving an epic saga of darkness and light, played
+        out on a few square miles of Maine woodland. The fictional Maine town of Castle
+        Rock has figured prominently in King's literary career: Cujo, The Dark Half,
+        IT and Needful Things, as well as novella The Body and numerous short stories
+        such as Rita Hayworth and The Shawshank Redemption are either set there or
+        contain references to Castle Rock. Castle Rock is an original suspense/thriller
+        \u2014 a first-of-its-kind reimagining that explores the themes and worlds
+        uniting the entire King canon, while brushing up against some of his most
+        iconic and beloved stories.</p>\",\"updated\":1704795508,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/25414\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/1765655\",\"name\":\"Clean\"}}}},{\"score\":0.67762125,\"show\":{\"id\":2561,\"url\":\"https://www.tvmaze.com/shows/2561/takeshis-castle\",\"name\":\"Takeshi's
+        Castle\",\"type\":\"Game Show\",\"language\":\"English\",\"genres\":[\"Comedy\",\"Action\",\"Family\"],\"status\":\"Ended\",\"runtime\":30,\"averageRuntime\":30,\"premiered\":\"2002-11-09\",\"ended\":\"2013-03-29\",\"officialSite\":\"http://www.challenge.co.uk/takeshis-castle/\",\"schedule\":{\"time\":\"18:00\",\"days\":[\"Friday\"]},\"rating\":{\"average\":7.8},\"weight\":89,\"network\":{\"id\":250,\"name\":\"Challenge\",\"country\":{\"name\":\"United
+        Kingdom\",\"code\":\"GB\",\"timezone\":\"Europe/London\"},\"officialSite\":null},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":7019,\"thetvdb\":74787,\"imdb\":\"tt0374460\"},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/13/34312.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/13/34312.jpg\"},\"summary\":\"<p>Welcome
+        to the <b>Takeshi's Castle</b>, a Japanese game show involving 100 to 140
+        contestants who try to go through a series of silly physical challenges designed
+        to eliminate them. Designed like a live-action Mario game, thousands of people
+        have come to take on Takeshi's Castle to try and win the \xA51,000,000 prize
+        but hardly anyone does! Each episode was filmed over the entire length of
+        the day, with some challenges going well into the night.</p>\",\"updated\":1641450092,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/2561\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/199893\",\"name\":\"The
+        Awards\"}}}},{\"score\":0.6765873,\"show\":{\"id\":83811,\"url\":\"https://www.tvmaze.com/shows/83811/castle-impossible\",\"name\":\"Castle
+        Impossible\",\"type\":\"Reality\",\"language\":\"English\",\"genres\":[\"DIY\"],\"status\":\"Running\",\"runtime\":60,\"averageRuntime\":60,\"premiered\":\"2025-04-29\",\"ended\":null,\"officialSite\":\"https://www.hgtv.com/shows/castle-impossible\",\"schedule\":{\"time\":\"21:00\",\"days\":[\"Tuesday\"]},\"rating\":{\"average\":8.3},\"weight\":87,\"network\":{\"id\":192,\"name\":\"HGTV\",\"country\":{\"name\":\"United
+        States\",\"code\":\"US\",\"timezone\":\"America/New_York\"},\"officialSite\":null},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":null,\"thetvdb\":null,\"imdb\":null},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/566/1416131.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/566/1416131.jpg\"},\"summary\":\"<p>High
+        school sweethearts and married couple, Daphne Reckert and Ian Figueira, will
+        abandon their plans of living in a California tiny home when Daphne inherits
+        her late grandfather's 500-year-old chateau on a 130-acre estate just outside
+        of Paris, France.</p><p>While the main floor of the sprawling property\u2014which
+        once welcomed guests like King Louis XIII\u2014 provides a steady income stream
+        hosting weddings, the young couple will take on the incredibly daunting task
+        of restoring the remaining dilapidated floors and buildings on the grounds,
+        utilizing their carpentry, conservation and landscaping expertise, as well
+        as their families' backgrounds in construction, design and renovation. With
+        passion, determination and grit, Daphne and Ian will confront budget constraints,
+        battle bug infestations, hunt for rumored hidden treasure and tackle a seemingly
+        endless list of projects head-on to breathe new life into the historic estate
+        and preserve her grandfather's legacy. \_</p>\",\"updated\":1784682105,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/83811\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/3646662\",\"name\":\"A
+        Fairytale Ending: The Enchanted Dove Tower\"}}}},{\"score\":0.6743044,\"show\":{\"id\":39318,\"url\":\"https://www.tvmaze.com/shows/39318/sky-castle\",\"name\":\"Sky
+        Castle\",\"type\":\"Scripted\",\"language\":\"Korean\",\"genres\":[\"Drama\",\"Comedy\",\"Family\"],\"status\":\"Ended\",\"runtime\":60,\"averageRuntime\":60,\"premiered\":\"2018-11-23\",\"ended\":\"2019-02-01\",\"officialSite\":\"http://tv.jtbc.joins.com/skycastle\",\"schedule\":{\"time\":\"23:00\",\"days\":[\"Friday\",\"Saturday\"]},\"rating\":{\"average\":8.5},\"weight\":83,\"network\":{\"id\":268,\"name\":\"jTBC\",\"country\":{\"name\":\"Korea,
+        Republic of\",\"code\":\"KR\",\"timezone\":\"Asia/Seoul\"},\"officialSite\":null},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":null,\"thetvdb\":354403,\"imdb\":\"tt9151274\"},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/174/435629.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/174/435629.jpg\"},\"summary\":\"<p><b>Sky
+        Castle </b>is set in a four-story apartment building in Seoul's suburbs, which
+        is inhabited by some professionals such as judges, prosecutors, doctors, professors
+        and their wives.</p><p>It will depict their efforts to have their children
+        admitted into good universities. Some grew up in families with many generations
+        of doctors or lawyers. Thus, their ambitions will be shown with comedy and
+        realism.</p>\",\"updated\":1574376243,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/39318\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/1590828\",\"name\":\"Episode
+        20\"}}}},{\"score\":0.6694251,\"show\":{\"id\":14079,\"url\":\"https://www.tvmaze.com/shows/14079/doomsday-castle\",\"name\":\"Doomsday
+        Castle\",\"type\":\"Reality\",\"language\":\"English\",\"genres\":[],\"status\":\"Ended\",\"runtime\":60,\"averageRuntime\":60,\"premiered\":\"2013-08-13\",\"ended\":\"2013-10-01\",\"officialSite\":null,\"schedule\":{\"time\":\"22:00\",\"days\":[\"Tuesday\"]},\"rating\":{\"average\":null},\"weight\":76,\"network\":{\"id\":42,\"name\":\"National
+        Geographic\",\"country\":{\"name\":\"United States\",\"code\":\"US\",\"timezone\":\"America/New_York\"},\"officialSite\":\"https://www.nationalgeographic.com/tv/\"},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":null,\"thetvdb\":271993,\"imdb\":\"tt3064818\"},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/48/120414.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/48/120414.jpg\"},\"summary\":\"<p>Castles
+        were the ultimate homes for the original preppers \u2013 kings and noblemen,
+        who were under constant threat from neighboring enemies. But for American
+        prepper Brent, a castle is the perfect defense for the doomsday scenario he
+        fears will set the world back to the Dark Ages \u2013 an electromagnetic burst
+        that causes massive power grid failure. Brent, with the help of his children,
+        is on a quest to finish his towering castle that is isolated deep in the Carolina
+        mountains. But the apocalypse he fears might shy in comparison to the clash
+        of characters of his five children as they try to live and work together to
+        prepare for the worst. If doomsday comes, will this family survive to rule
+        the mountains, or will it self-destruct before the castle is ever completed?</p>\",\"updated\":1704793473,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/14079\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/647588\",\"name\":\"The
+        Days of the Siege\"}}}},{\"score\":0.6669659,\"show\":{\"id\":46193,\"url\":\"https://www.tvmaze.com/shows/46193/eureekas-castle\",\"name\":\"Eureeka's
+        Castle\",\"type\":\"Scripted\",\"language\":\"English\",\"genres\":[\"Comedy\",\"Children\",\"Fantasy\"],\"status\":\"Ended\",\"runtime\":25,\"averageRuntime\":25,\"premiered\":\"1989-09-04\",\"ended\":\"1995-06-30\",\"officialSite\":null,\"schedule\":{\"time\":\"\",\"days\":[]},\"rating\":{\"average\":null},\"weight\":73,\"network\":{\"id\":27,\"name\":\"Nickelodeon\",\"country\":{\"name\":\"United
+        States\",\"code\":\"US\",\"timezone\":\"America/New_York\"},\"officialSite\":\"https://www.nick.com/\"},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":null,\"thetvdb\":78403,\"imdb\":\"tt0220895\"},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/240/600728.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/240/600728.jpg\"},\"summary\":\"In
+        a wind-up toy castle, a fantasy world of talking animals and assorted creatures
+        live together with a giant who's in charge.\",\"updated\":1704793539,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/46193\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/1800204\",\"name\":\"Episode
+        52\"}}}},{\"score\":0.6654479,\"show\":{\"id\":5345,\"url\":\"https://www.tvmaze.com/shows/5345/danis-castle\",\"name\":\"Dani's
+        Castle\",\"type\":\"Scripted\",\"language\":\"English\",\"genres\":[\"Comedy\",\"Children\"],\"status\":\"Ended\",\"runtime\":30,\"averageRuntime\":30,\"premiered\":\"2013-01-17\",\"ended\":\"2015-12-15\",\"officialSite\":\"http://www.bbc.co.uk/cbbc/shows/danis-castle\",\"schedule\":{\"time\":\"\",\"days\":[\"Tuesday\"]},\"rating\":{\"average\":null},\"weight\":71,\"network\":{\"id\":60,\"name\":\"CBBC\",\"country\":{\"name\":\"United
+        Kingdom\",\"code\":\"GB\",\"timezone\":\"Europe/London\"},\"officialSite\":\"https://www.bbc.co.uk/tv/cbbc\"},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":33857,\"thetvdb\":266240,\"imdb\":\"tt2474852\"},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/22/55377.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/22/55377.jpg\"},\"summary\":\"<p>Follow
+        Rich, Kaitlyn and their friends as they attempt to turn the crumbling Bogmoor
+        Castle into a thriving family business.</p>\",\"updated\":1704793466,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/5345\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/2245225\",\"name\":\"Christmas
+        Special\"}}}},{\"score\":0.66529304,\"show\":{\"id\":33290,\"url\":\"https://www.tvmaze.com/shows/33290/queenies-castle\",\"name\":\"Queenie's
+        Castle\",\"type\":\"Scripted\",\"language\":\"English\",\"genres\":[\"Comedy\"],\"status\":\"Ended\",\"runtime\":30,\"averageRuntime\":30,\"premiered\":\"1970-11-05\",\"ended\":\"1972-09-05\",\"officialSite\":null,\"schedule\":{\"time\":\"\",\"days\":[\"Tuesday\"]},\"rating\":{\"average\":null},\"weight\":71,\"network\":{\"id\":35,\"name\":\"ITV1\",\"country\":{\"name\":\"United
+        Kingdom\",\"code\":\"GB\",\"timezone\":\"Europe/London\"},\"officialSite\":\"https://www.itv.com/\"},\"webChannel\":null,\"dvdCountry\":null,\"externals\":{\"tvrage\":null,\"thetvdb\":74533,\"imdb\":\"tt0065336\"},\"image\":{\"medium\":\"https://static.tvmaze.com/uploads/images/medium_portrait/290/726365.jpg\",\"original\":\"https://static.tvmaze.com/uploads/images/original_untouched/290/726365.jpg\"},\"summary\":\"<p>Queenie
+        Shepherd rules the roost in a tower block called Margaret Rose House, Buckingham
+        Flats. Queenie has three sons, Raymond, Douglas and Bernard, who make a living
+        from rather shady dealing. The main 'enemy' at Margaret Rose House is Mrs
+        Petty, Secretary of the Residents' Association.</p>\",\"updated\":1792201355,\"_links\":{\"self\":{\"href\":\"https://api.tvmaze.com/shows/33290\"},\"previousepisode\":{\"href\":\"https://api.tvmaze.com/episodes/1353112\",\"name\":\"The
+        Patter of Tiny Feet\"}}}}]"
+    headers:
+      Access-Control-Allow-Origin:
+      - '*'
+      Cache-Control:
+      - public, max-age=3600
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 23 Dec 2026 09:05:39 GMT
+      Server:
+      - nginx/1.24.0 (Ubuntu)
+      Transfer-Encoding:
+      - chunked
+      Vary:
+      - Accept-Encoding
+    status:
+      code: 200
+      message: OK
+version: 1

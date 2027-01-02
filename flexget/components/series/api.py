@@ -3,6 +3,7 @@ from math import ceil
 
 from flask import jsonify, request
 from flask_restx import inputs
+from sqlalchemy.orm import object_session
 from sqlalchemy.orm.exc import NoResultFound
 
 from flexget import plugin
@@ -18,6 +19,7 @@ from flexget.api.app import (
 )
 from flexget.event import fire_event
 from flexget.plugin import PluginError
+from flexget.task import config_changed
 
 from . import db
 from .utils import normalize_series_name
@@ -44,6 +46,8 @@ def series_details(show, begin=False, latest=False):
         'name': show.name,
         'alternate_names': [n.alt_name for n in show.alternate_names],
         'in_tasks': [_show.name for _show in show.in_tasks],
+        'lists': [{'id': m.list_.id, 'name': m.list_.name} for m in show.list_memberships],
+        'identifiers': show.identifiers,
     }
     if begin:
         series_dict['begin_episode'] = show.begin.to_dict() if show.begin else None
@@ -119,6 +123,11 @@ class ObjectsContainer:
     season_object['required'].remove('number')
     season_object['required'].remove('premiere')
 
+    identifiers_object = {
+        'type': 'object',
+        'additionalProperties': {'type': ['integer', 'string'], 'minLength': 1},
+    }
+
     single_series_object = {
         'type': 'object',
         'properties': {
@@ -126,6 +135,16 @@ class ObjectsContainer:
             'name': {'type': 'string'},
             'alternate_names': {'type': 'array', 'items': {'type': 'string'}},
             'in_tasks': {'type': 'array', 'items': {'type': 'string'}},
+            'lists': {
+                'type': 'array',
+                'items': {
+                    'type': 'object',
+                    'properties': {'id': {'type': 'integer'}, 'name': {'type': 'string'}},
+                    'required': ['id', 'name'],
+                    'additionalProperties': False,
+                },
+            },
+            'identifiers': identifiers_object,
             'lookup': {
                 'type': 'object',
                 'properties': {
@@ -136,7 +155,7 @@ class ObjectsContainer:
             'latest_episode': episode_object,
             'begin_episode': episode_object,
         },
-        'required': ['id', 'name', 'alternate_names', 'in_tasks'],
+        'required': ['id', 'name', 'alternate_names', 'in_tasks', 'lists', 'identifiers'],
     }
 
     series_list_schema = {'type': 'array', 'items': single_series_object}
@@ -148,10 +167,20 @@ class ObjectsContainer:
     series_edit_object = {
         'type': 'object',
         'properties': {
-            'begin_episode': {'type': ['string', 'integer'], 'format': 'episode_or_season_id'},
+            'begin_episode': {
+                'oneOf': [
+                    {'type': ['string', 'integer'], 'format': 'episode_or_season_id'},
+                    {'type': 'null'},
+                ]
+            },
             'alternate_names': {'type': 'array', 'items': {'type': 'string'}},
+            'identifiers': identifiers_object,
         },
-        'anyOf': [{'required': ['begin_episode']}, {'required': ['alternate_names']}],
+        'anyOf': [
+            {'required': ['begin_episode']},
+            {'required': ['alternate_names']},
+            {'required': ['identifiers']},
+        ],
         'additionalProperties:': False,
     }
 
@@ -195,13 +224,19 @@ base_series_parser.add_argument(
     help='Show series latest downloaded episode and release',
 )
 
-sort_choices = ('show_name', 'last_download_date')
+sort_choices = ('show_name', 'last_download_date', 'added_to_list')
 series_list_parser = api.pagination_parser(base_series_parser, sort_choices=sort_choices)
 series_list_parser.add_argument(
     'in_config',
-    choices=('configured', 'unconfigured', 'all'),
+    choices=('configured', 'unconfigured', 'active', 'all'),
     default='configured',
-    help='Filter list if shows are currently in configuration.',
+    help='Filter list if shows are currently in configuration. '
+    'Shows that are in configuration or on a series list are `active`.',
+)
+series_list_parser.add_argument(
+    'list_id',
+    type=int,
+    help='Only include shows on the series list with this ID. Combine with `in_config=all` to get all of them.',
 )
 series_list_parser.add_argument(
     'premieres', type=inputs.boolean, default=False, help='Filter by downloaded premieres only.'
@@ -217,6 +252,30 @@ series_list_parser.add_argument('query', help='Search by name based on the query
 ep_identifier_doc = (
     "'episode_identifier' should be one of SxxExx, integer or date formatted such as 2012-12-12"
 )
+
+
+def set_begin(show, ep_id):
+    """Set begin of the show, or clear it when `ep_id` is `None`."""
+    if show.begin and not any(entity.releases for entity in show.episodes + show.seasons):
+        # The type is only known from the earlier begin, which may have been a mistake
+        show.identified_by = ''
+    if ep_id is None:
+        show.begin = None
+    else:
+        try:
+            db.set_series_begin(show, ep_id)
+        except ValueError as e:
+            raise BadRequest(str(e))
+    # Make tasks reconsider entries they have already seen, as the CLI does. Not with the method of the manager,
+    # which restarts the web server as well.
+    config_changed(session=object_session(show))
+
+
+def update_identifiers(show, identifiers):
+    unsupported = identifiers.keys() - set(db.supported_identifiers())
+    if unsupported:
+        raise BadRequest(f'unsupported series identifiers: {", ".join(sorted(unsupported))}')
+    show.identifiers = {**show.identifiers, **identifiers}
 
 
 @series_api.route('/')
@@ -262,6 +321,7 @@ class SeriesAPI(APIResource):
             'descending': descending,
             'session': session,
             'name': name,
+            'list_id': args['list_id'],
         }
 
         total_items = db.get_series_summary(count=True, **kwargs)
@@ -324,7 +384,9 @@ class SeriesAPI(APIResource):
         ep_id = data.get('begin_episode')
         alt_names = data.get('alternate_names')
         if ep_id:
-            db.set_series_begin(show, ep_id)
+            set_begin(show, ep_id)
+        if data.get('identifiers'):
+            update_identifiers(show, data['identifiers'])
         if alt_names:
             try:
                 db.set_alt_names(alt_names, show, session)
@@ -410,8 +472,9 @@ class SeriesShowAPI(APIResource):
     @api.response(Conflict)
     @api.validate(series_edit_schema, description=ep_identifier_doc)
     @api.doc(
-        description='Set a begin episode or alternate names using a show ID. Note that alternate names override '
-        'the existing names (if name does not belong to a different show).'
+        description='Set a begin episode, alternate names or identifiers using a show ID. Begin episode is cleared '
+        'with `null`. Note that alternate names override the existing names (if name does not belong to a '
+        'different show), while identifiers are added to the existing ones.'
     )
     def put(self, show_id, session):
         """Set the initial episode of an existing show."""
@@ -422,8 +485,10 @@ class SeriesShowAPI(APIResource):
         data = request.json
         ep_id = data.get('begin_episode')
         alt_names = data.get('alternate_names')
-        if ep_id:
-            db.set_series_begin(show, ep_id)
+        if 'begin_episode' in data:
+            set_begin(show, ep_id)
+        if 'identifiers' in data:
+            update_identifiers(show, data['identifiers'])
         if alt_names:
             try:
                 db.set_alt_names(alt_names, show, session)
