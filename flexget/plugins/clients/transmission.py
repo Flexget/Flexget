@@ -433,7 +433,7 @@ class PluginTransmission(TransmissionBase):
                 if downloaded and not Path(entry['file']).exists():
                     tmp_path = task.manager.config_base / 'temp'
                     logger.debug('entry: {}', entry)
-                    logger.debug('temp: {}', ', '.join(tmp_path.iterdir()))
+                    logger.debug('temp: {}', ', '.join(p.name for p in tmp_path.iterdir()))
                     entry.fail("Downloaded temp file '{}' doesn't exist!?".format(entry['file']))
                     continue
 
@@ -541,9 +541,10 @@ class PluginTransmission(TransmissionBase):
                     if main_id is not None:
                         # Look for files matching main ID title but with a different extension
                         if options['post'].get('rename_like_files'):
+                            main_stem = Path(file_list[main_id].name).with_suffix('')
                             for file_id, file in enumerate(file_list):
                                 # if this filename matches main filename we want to rename it as well
-                                if Path(file.name).stem == Path(file_list[main_id].name).stem:
+                                if Path(file.name).with_suffix('') == main_stem:
                                     main_list.append(file_id)
                         else:
                             main_list = [main_id]
