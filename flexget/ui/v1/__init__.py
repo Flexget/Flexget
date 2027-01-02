@@ -1,5 +1,4 @@
-import fnmatch
-import os
+from pathlib import Path
 
 from flask import Flask, redirect, request, send_from_directory
 from flask_compress import Compress
@@ -13,10 +12,10 @@ manager = None
 debug = False
 app_base = None
 
-ui_base = os.path.dirname(os.path.realpath(__file__))
-ui_src = os.path.join(ui_base, 'src')
-ui_dist = os.path.join(ui_base, 'app')
-bower_components = os.path.join(ui_base, 'bower_components')
+ui_base = Path(__file__).resolve().parent
+ui_src = ui_base / 'src'
+ui_dist = ui_base / 'app'
+bower_components = ui_base / 'bower_components'
 
 webui_app = Flask(__name__)
 Compress(webui_app)
@@ -33,7 +32,7 @@ def serve_app(path):
                 bower_components, path.lstrip('bower_components').lstrip('/')
             )
 
-        if os.path.exists(os.path.join(ui_src, path)):
+        if (ui_src / path).exists():
             return send_from_directory(ui_src, path)
 
     if not app_base:
@@ -56,14 +55,6 @@ def root():
     return send_from_directory(app_base, 'app.html')
 
 
-def _find(path, f):
-    matches = []
-    for root_dir, _, file_names in os.walk(path):
-        for filename in fnmatch.filter(file_names, f):
-            matches.append(os.path.join(root_dir, filename))
-    return matches
-
-
 def register_web_ui(mgr):
     global manager, app_base, debug
     manager = mgr
@@ -72,8 +63,8 @@ def register_web_ui(mgr):
         debug = True
 
     if debug:
-        app_base = os.path.join(ui_base, '.tmp', 'serve')
-        if not os.path.exists(app_base):
+        app_base = ui_base / '.tmp' / 'serve'
+        if not app_base.exists():
             logger.warning(
                 'Unable to start web ui in debug mode. To enable debug mode please run the debug build, '
                 'see https://flexget.com/Web-UI for instructions'
@@ -83,7 +74,7 @@ def register_web_ui(mgr):
 
     if not app_base:
         app_base = ui_dist
-        if not os.path.exists(app_base):
+        if not app_base.exists():
             logger.critical(
                 'Failed to start web ui,'
                 ' this can happen if you are running from GitHub version and forgot to run the web ui build, '

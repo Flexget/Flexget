@@ -1,5 +1,6 @@
 import os
 import re
+from pathlib import Path
 
 from loguru import logger
 from sqlalchemy.orm import Mapped, mapped_column
@@ -76,7 +77,8 @@ class InputTail:
         # Let details plugin know that it is ok if this task doesn't produce any entries
         task.no_entries_ok = True
 
-        filename = os.path.expanduser(config['file'])
+        # Stored in the database, normalizing it would reset the position
+        filename = os.path.expanduser(config['file'])  # noqa: PTH111
         encoding = config.get('encoding', 'utf-8')
         with Session() as session:
             db_pos = (
@@ -88,7 +90,7 @@ class InputTail:
             )
             last_pos = db_pos.position if db_pos else 0
 
-            with open(filename, encoding=encoding, errors='replace') as file:
+            with Path(filename).open(encoding=encoding, errors='replace') as file:
                 if task.options.tail_reset in (filename, task.name):
                     if last_pos == 0:
                         logger.info('Task {} tail position is already zero', task.name)
@@ -98,7 +100,7 @@ class InputTail:
                         )
                         last_pos = 0
 
-                if os.path.getsize(filename) < last_pos:
+                if Path(filename).stat().st_size < last_pos:
                     logger.info(
                         'File size is smaller than in previous execution, resetting to beginning of the file'
                     )

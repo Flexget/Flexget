@@ -1,8 +1,7 @@
 """Plugin for plex media server (www.plexapp.com)."""
 
-import os
 import re
-from os.path import basename
+from pathlib import Path
 from socket import gethostbyname
 from xml.dom.minidom import parseString
 
@@ -382,11 +381,11 @@ class InputPlex:
                     entry['plex_title'] = title
                     entry['title'] = title
                     if config['original_filename']:
-                        filename, fileext = os.path.splitext(basename(part.getAttribute('file')))
+                        file_path = Path(part.getAttribute('file'))
                         if config['fetch'] != 'file':
-                            filename += '.jpg'
+                            filename = f'{file_path.stem}.jpg'
                         else:
-                            filename = f'{filename}{fileext}'
+                            filename = file_path.name
                     elif viewgroup == 'episode':
                         filename = filenamemap % (
                             title.replace(' ', '.'),

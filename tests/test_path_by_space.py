@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -7,7 +7,7 @@ from flexget.config_schema import parse_size
 
 
 def mock_os_disk_stats(folder):
-    used, total = os.path.basename(folder).split(',')
+    used, total = Path(folder).name.split(',')
 
     used_bytes = parse_size(used)
     total_bytes = parse_size(total)

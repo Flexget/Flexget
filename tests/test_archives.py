@@ -1,4 +1,8 @@
+from zipfile import ZipInfo
+
 import pytest
+
+from flexget.components.archives.utils import ArchiveInfo
 
 
 class TestArchiveFilter:
@@ -42,3 +46,10 @@ class TestArchiveFilter:
         assert task.find_entry('rejected', title='no_location'), (
             'no_location should have been rejected'
         )
+
+
+def test_archive_info_rejects_directory():
+    """Directories are only identified by the trailing slash in zip files."""
+    with pytest.raises(ValueError, match='Appears to be a directory'):
+        ArchiveInfo(ZipInfo('directory/'))
+    assert ArchiveInfo(ZipInfo('directory/file')).filename == 'file'

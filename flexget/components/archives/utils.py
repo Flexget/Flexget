@@ -178,7 +178,8 @@ class ArchiveInfo:
     def __init__(self, info):
         self.info = info
         self.path = info.filename
-        self.filename = os.path.basename(self.path)
+        # `Path.name` ignores the trailing slash which identifies directories
+        self.filename = os.path.basename(self.path)  # noqa: PTH119
 
         if self._is_dir():
             raise ValueError(f'Appears to be a directory: {self.path}')

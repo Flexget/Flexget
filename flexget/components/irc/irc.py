@@ -1,9 +1,9 @@
 import contextlib
-import os
 import re
 import threading
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from urllib.parse import quote
 from uuid import uuid4
 from xml.etree.ElementTree import parse
@@ -264,7 +264,7 @@ class IRCConnection(SimpleIRCBot):
         :return: the parsed XML
         """
         try:
-            with open(path, 'rb') as xml_file:
+            with Path(path).open('rb') as xml_file:
                 return parse(xml_file).getroot()
         except Exception as e:
             raise TrackerFileParseError(f'Unable to parse tracker config file {path}: {e}')
@@ -279,42 +279,43 @@ class IRCConnection(SimpleIRCBot):
         base_url = (
             'https://raw.githubusercontent.com/autodl-community/autodl-trackers/master/trackers/'
         )
-        tracker_config_file = os.path.expanduser(tracker_config_file)
+        # `tracker_config_file` is kept as is, since it is also used for building the download URL
+        tracker_path = Path(tracker_config_file).expanduser()
 
         # First we attempt to find the file locally as-is
-        if os.path.exists(tracker_config_file):
-            logger.debug('Found tracker file: {}', tracker_config_file)
-            return cls.read_tracker_config(tracker_config_file)
+        if tracker_path.exists():
+            logger.debug('Found tracker file: {}', tracker_path)
+            return cls.read_tracker_config(tracker_path)
 
         if not tracker_config_file.endswith('.tracker'):
             tracker_config_file += '.tracker'
+            tracker_path = Path(tracker_config_file).expanduser()
 
             # Maybe the file is missing extension?
-            if os.path.exists(tracker_config_file):
-                logger.debug('Found tracker file: {}', tracker_config_file)
-                return cls.read_tracker_config(tracker_config_file.rsplit('.tracker')[0])
+            if tracker_path.exists():
+                logger.debug('Found tracker file: {}', tracker_path)
+                return cls.read_tracker_config(tracker_path.with_suffix(''))
 
         # Check that containing dir exists, otherwise default to flexget_config_dir/trackers
-        if os.path.exists(os.path.dirname(tracker_config_file)):
-            base_dir = os.path.dirname(tracker_config_file)
+        # A bare file name has the parent `.`, which must not be mistaken for a given directory
+        if tracker_path.parent != Path() and tracker_path.parent.exists():
+            base_dir = tracker_path.parent
         else:
-            base_dir = os.path.abspath(os.path.join(manager.config_base, 'trackers'))
+            base_dir = (manager.config_base / 'trackers').absolute()
         # Find the filenames for easy use later
-        tracker_name = os.path.basename(tracker_config_file)
-        tracker_name_no_ext = os.path.splitext(tracker_name)[0]
+        tracker_name = tracker_path.name
+        tracker_name_no_ext = tracker_path.stem
         # One last try with case insensitive search!
-        if os.path.exists(base_dir):
-            files = os.listdir(base_dir)
-            for f in files:
-                if tracker_name_no_ext.lower() in f.lower():
-                    found_path = os.path.join(base_dir, f)
+        if base_dir.exists():
+            for found_path in base_dir.iterdir():
+                if tracker_name_no_ext.lower() in found_path.name.lower():
                     logger.debug('Found tracker file: {}', found_path)
                     return cls.read_tracker_config(found_path)
 
         # Download from Github instead
-        if not os.path.exists(base_dir):  # will only try to create the default `trackers` dir
+        if not base_dir.exists():  # will only try to create the default `trackers` dir
             try:
-                os.mkdir(base_dir)
+                base_dir.mkdir()
             except OSError as e:
                 raise TrackerFileError(e)
         logger.info(
@@ -354,8 +355,8 @@ class IRCConnection(SimpleIRCBot):
             )
 
         # If we got this far, let's save our work :)
-        save_path = os.path.join(base_dir, tracker_name)
-        with open(save_path, 'wb') as tracker_file:
+        save_path = base_dir / tracker_name
+        with save_path.open('wb') as tracker_file:
             tracker_file.writelines(tracker.iter_content(8192))
         return cls.read_tracker_config(save_path)
 

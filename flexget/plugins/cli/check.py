@@ -16,7 +16,7 @@ def before_config_load(manager):
 
 def pre_check_config(config_path):
     """Check configuration file for common mistakes that are easily detectable."""
-    with open(config_path, encoding='utf-8') as config_file:
+    with config_path.open(encoding='utf-8') as config_file:
         try:
             config = config_file.read()
         except UnicodeDecodeError:
@@ -145,7 +145,7 @@ def check(manager, options):
     if manager.is_daemon:
         # If we are running in a daemon, check disk config
         pre_check_config(manager.config_path)
-        with open(manager.config_path, encoding='utf-8') as config_file:
+        with manager.config_path.open(encoding='utf-8') as config_file:
             try:
                 config = yaml.safe_load(config_file)
             except yaml.error.YAMLError as e:

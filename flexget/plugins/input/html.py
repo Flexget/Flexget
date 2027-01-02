@@ -154,7 +154,7 @@ class InputHtml:
         if dump_name:
             logger.verbose('Dumping: {}', dump_name)
             data = soup.prettify()
-            with open(dump_name, 'w', encoding='utf-8') as f:
+            with Path(dump_name).open('w', encoding='utf-8') as f:
                 f.write(data)
 
         return self.create_entries(url, soup, config)
