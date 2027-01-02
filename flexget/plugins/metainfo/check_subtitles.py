@@ -1,6 +1,5 @@
 import contextlib
 import logging
-import os
 import tempfile
 from pathlib import Path
 
@@ -39,7 +38,7 @@ class MetainfoSubs:
             subliminal.region.configure(
                 'dogpile.cache.dbm',
                 arguments={
-                    'filename': os.path.join(tempfile.gettempdir(), 'cachefile.dbm'),
+                    'filename': str(Path(tempfile.gettempdir()) / 'cachefile.dbm'),
                     'lock_factory': MutexLock,
                 },
             )

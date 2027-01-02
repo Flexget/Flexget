@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 from loguru import logger
 
@@ -24,17 +24,15 @@ class OutputHtml:
         if not config.get('template'):
             config['template'] = 'html.template'
 
-        filename = os.path.expanduser(config['template'])
-        output = os.path.expanduser(config['file'])
+        filename = str(Path(config['template']).expanduser())
         # Output to config directory if absolute path has not been specified
-        if not os.path.isabs(output):
-            output = os.path.join(task.manager.config_base, output)
+        output = task.manager.config_base / Path(config['file']).expanduser()
 
         # create the template
         try:
             template = render_from_task(get_template(filename), task)
             logger.verbose('Writing output html to {}', output)
-            with open(output, 'wb') as f:
+            with output.open('wb') as f:
                 f.write(template.encode('utf-8'))
         except RenderError as e:
             logger.error('Error while rendering task {}, Error: {}', task, e)

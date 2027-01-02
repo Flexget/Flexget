@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from loguru import logger
 
@@ -48,11 +49,11 @@ class Symlink:
             if 'location' not in entry:
                 entry.fail('Does not have location field for symlinking')
                 continue
-            linkfrom = entry['location']
-            linkfrom_path, linkfrom_name = os.path.split(linkfrom)
+            linkfrom = Path(entry['location'])
+            linkfrom_name = linkfrom.name
 
             # get the proper path and name in order of: entry, config, above split
-            linkto_path = entry.get('link_to', config.get('to', linkfrom_path))
+            linkto_path = entry.get('link_to', config.get('to', str(linkfrom.parent)))
             if config.get('rename'):
                 linkto_name = config['rename']
             elif entry.get('filename') and entry['filename'] != linkfrom_name:
@@ -77,18 +78,16 @@ class Symlink:
                 )
 
             # Clean invalid characters with pathscrub plugin
-            linkto_path = pathscrub(os.path.expanduser(linkto_path))
+            linkto_path = Path(pathscrub(str(Path(linkto_path).expanduser())))
             linkto_name = pathscrub(linkto_name, filename=True)
 
             # Join path and filename
-            linkto = os.path.join(linkto_path, linkto_name)
-            if linkto == entry['location']:
+            linkto = linkto_path / linkto_name
+            if linkto == linkfrom:
                 raise plugin.PluginWarning('source and destination are the same.')
 
             # Hardlinks for dirs will not be failed here
-            if os.path.exists(linkto) and (
-                config['link_type'] == 'soft' or os.path.isfile(linkfrom)
-            ):
+            if linkto.exists() and (config['link_type'] == 'soft' or linkfrom.is_file()):
                 msg = f'Symlink destination {linkto} already exists'
                 if existing == 'ignore':
                     logger.verbose(msg)
@@ -98,41 +97,39 @@ class Symlink:
             logger.verbose('{}link `{}` to `{}`', config['link_type'], linkfrom, linkto)
             try:
                 if config['link_type'] == 'soft':
-                    os.symlink(linkfrom, linkto)
-                elif os.path.isdir(linkfrom):
+                    linkto.symlink_to(linkfrom)
+                elif linkfrom.is_dir():
                     self.hard_link_dir(linkfrom, linkto, existing)
                 else:
-                    dirname = os.path.dirname(linkto)
-                    if not os.path.exists(dirname):
-                        os.makedirs(dirname)
-                    os.link(linkfrom, linkto)
+                    linkto.parent.mkdir(parents=True, exist_ok=True)
+                    linkto.hardlink_to(linkfrom)
             except OSError as e:
                 entry.fail('Failed to create {}link, {}'.format(config['link_type'], e))
 
     def hard_link_dir(self, path, destination, existing):
-        if not os.path.exists(destination):
+        if not destination.exists():
             try:
-                os.makedirs(destination)
+                destination.mkdir(parents=True)
             except OSError as e:
                 # Raised when it already exists, but are there other cases?
                 logger.debug('Failed to create destination dir {}: {}', destination, e)
         # 'recursively' traverse and hard link
-        working_dir = os.getcwd()
+        working_dir = Path.cwd()
         os.chdir(path)  # change working dir to make dir joins easier
         for root, dirs, files in os.walk('.'):
-            dst_dir = os.path.abspath(os.path.join(destination, root))
+            dst_dir = (destination / root).absolute()
             for d in dirs:
                 try:
-                    os.mkdir(d)
+                    Path(d).mkdir()
                 except OSError as e:
                     # Raised when it already exists, but are there other cases?
                     logger.debug('Failed to create subdir {}: {}', d, e)
             for f in files:
-                src_file = os.path.join(root, f)
-                dst_file = os.path.join(dst_dir, f)
+                src_file = Path(root) / f
+                dst_file = dst_dir / f
                 logger.debug('Hardlinking {} to {}', src_file, dst_file)
                 try:
-                    os.link(src_file, dst_file)
+                    dst_file.hardlink_to(src_file)
                 except OSError as e:
                     logger.debug('Failed to create hardlink for file {}: {}', f, e)
                     if existing == 'fail':

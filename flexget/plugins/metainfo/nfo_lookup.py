@@ -1,4 +1,3 @@
-import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -115,20 +114,18 @@ class NfoLookup:
 
         Returns
         -------
-        str
+        Path
             The file name of the 'nfo' file, or None it there is no 'nfo' file.
 
         """
         location = Path(entry.get('location'))
-        nfo_full_filename = str(location.parent / location.stem) + self.nfo_file_extension
+        nfo_full_filename = location.parent / (location.stem + self.nfo_file_extension)
 
-        if os.path.isfile(nfo_full_filename):
+        if nfo_full_filename.is_file():
             return nfo_full_filename
 
-        movie_nfo_filename = os.path.join(
-            os.path.dirname(location), 'movie' + self.nfo_file_extension
-        )
-        if os.path.isfile(movie_nfo_filename):
+        movie_nfo_filename = location.parent / ('movie' + self.nfo_file_extension)
+        if movie_nfo_filename.is_file():
             return movie_nfo_filename
         return None
 
@@ -152,7 +149,7 @@ class NfoReader:
         except ET.ParseError:
             raise BadXmlFile
 
-        if os.path.exists(filename):
+        if filename.exists():
             self._nfo_filename = filename
             self._root = root
         else:

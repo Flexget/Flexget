@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from loguru import logger
 
@@ -86,7 +87,8 @@ class PluginUtorrent:
             folder = 0
             path = entry.get('path', config.get('path', ''))
             try:
-                path = os.path.expanduser(entry.render(path))
+                # Path on the client, must not be normalized for the local OS
+                path = os.path.expanduser(entry.render(path))  # noqa: PTH111
             except RenderError:
                 logger.error(
                     'Could not render path for `{}` downloading to default directory.',
@@ -124,17 +126,17 @@ class PluginUtorrent:
                 continue
 
             # Verify the temp file exists
-            if downloaded and not os.path.exists(entry['file']):
-                tmp_path = os.path.join(task.manager.config_base, 'temp')
+            if downloaded and not Path(entry['file']).exists():
+                tmp_path = task.manager.config_base / 'temp'
                 logger.debug('entry: {}', entry)
-                logger.debug('temp: {}', ', '.join(os.listdir(tmp_path)))
+                logger.debug('temp: {}', ', '.join(p.name for p in tmp_path.iterdir()))
                 entry.fail("Downloaded temp file '{}' doesn't exist!?".format(entry['file']))
                 continue
 
             # Add torrent
             if downloaded:
                 # HTTP://[IP]:[PORT]/GUI/?ACTION=ADD-FILE
-                with open(entry['file'], 'rb') as torrent_file:
+                with Path(entry['file']).open('rb') as torrent_file:
                     files = {'torrent_file': torrent_file}
                     data = {
                         'action': 'add-file',

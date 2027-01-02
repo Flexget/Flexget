@@ -1,5 +1,4 @@
 import ftplib
-import os
 import time
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlparse
@@ -141,7 +140,7 @@ class OutputFtp:
             return ftp
 
         for file_name in (path for path in dirs if path not in ('.', '..')):
-            file_name = os.path.basename(file_name)
+            file_name = Path(file_name).name
             try:
                 ftp = self.check_connection(ftp, config, ftp_url, current_path)
                 ftp.cwd(file_name)
@@ -150,19 +149,17 @@ class OutputFtp:
                     logger.debug('Directory {} created', tmp_path)
                 ftp = self.ftp_walk(
                     ftp,
-                    tmp_path / os.path.basename(file_name),
+                    tmp_path / file_name,
                     config,
                     ftp_url,
-                    current_path / os.path.basename(file_name),
+                    current_path / file_name,
                 )
                 ftp = self.check_connection(ftp, config, ftp_url, current_path)
                 ftp.cwd('..')
                 if config['delete_origin']:
-                    ftp.rmd(os.path.basename(file_name))
+                    ftp.rmd(file_name)
             except ftplib.error_perm:
-                ftp = self.ftp_down(
-                    ftp, os.path.basename(file_name), tmp_path, config, ftp_url, current_path
-                )
+                ftp = self.ftp_down(ftp, file_name, tmp_path, config, ftp_url, current_path)
         return self.check_connection(ftp, config, ftp_url, current_path)
 
     def ftp_down(

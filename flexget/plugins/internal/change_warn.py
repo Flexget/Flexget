@@ -51,13 +51,14 @@ def startup_warnings(manager):
 # check that no old plugins are in pre-compiled form (pyc)
 try:
     import os.path
+    from pathlib import Path
 
     plugin_dirs = (
         os.path.normpath(sys.path[0] + '/../flexget/plugins/'),
         os.path.normpath(sys.path[0] + '/../flexget/plugins/input/'),
     )
     for plugin_dir in plugin_dirs:
-        for name in os.listdir(plugin_dir):
+        for name in (path.name for path in Path(plugin_dir).iterdir()):
             require_clean = False
 
             if name.startswith('module'):

@@ -20,16 +20,15 @@ def get_directory_size(directory):
     dir_size = 0
     for path, _, files in os.walk(directory):
         for file in files:
-            filename = os.path.join(path, file)
-            dir_size += os.path.getsize(filename)
+            dir_size += (Path(path) / file).stat().st_size
     return dir_size
 
 
 def get_siblings(ext, main_file_no_ext, main_file_ext, abs_path):
     siblings = {}
-    files = os.listdir(abs_path)
 
-    for filename in files:
+    for file_path in abs_path.iterdir():
+        filename = file_path.name
         # skip the main file
         if filename == main_file_no_ext + main_file_ext:
             continue
@@ -41,8 +40,7 @@ def get_siblings(ext, main_file_no_ext, main_file_ext, abs_path):
         # we have to use the length of the main file (no ext) to extract the rest of the filename
         # for the future renaming
         file_ext = filename[len(main_file_no_ext) :]
-        file_path = os.path.join(abs_path, filename)
-        if os.path.exists(file_path):
+        if file_path.exists():
             siblings[file_path] = file_ext
     return siblings
 
@@ -112,15 +110,15 @@ class BaseFileOps:
                     for ext in config['along']['extensions']:
                         siblings.update(get_siblings(ext, filename_no_ext, filename_ext, parent))
 
-                    files = os.listdir(parent)
-                    files_lower = list(map(str.lower, files))
+                    files = list(parent.iterdir())
+                    files_lower = [file.name.lower() for file in files]
                     for subdir in config['along'].get('subdirs', []):
                         try:
                             idx = files_lower.index(subdir)
                         except ValueError:
                             continue
-                        subdir_path = os.path.join(parent, files[idx])
-                        if not os.path.isdir(subdir_path):
+                        subdir_path = files[idx]
+                        if not subdir_path.is_dir():
                             continue
                         for ext in config['along']['extensions']:
                             siblings.update(
@@ -208,7 +206,7 @@ class DeleteFiles(BaseFileOps):
         # further errors will not have any effect (the entry does not exists anymore)
         for s in siblings:
             try:
-                os.remove(s)
+                s.unlink()
                 self.logger.info('`{}` has been deleted as well.', s)
             except Exception as err:
                 self.logger.warning(str(err))
@@ -223,8 +221,8 @@ class TransformingOps(BaseFileOps):
 
     def copy_permissive(self, src, dst, follow_symlinks=True):
         # this function is like shutil.copy but in case copy mode fails we ignore the error
-        if os.path.isdir(dst):
-            dst = os.path.join(dst, os.path.basename(src))
+        if Path(dst).is_dir():
+            dst = Path(dst) / Path(src).name
         shutil.copyfile(src, dst, follow_symlinks=follow_symlinks)
 
         try:
@@ -303,7 +301,7 @@ class TransformingOps(BaseFileOps):
                 count += 1
 
         src_ext = src.suffix
-        dst_file, dst_ext = os.path.splitext(dst)
+        dst_file, dst_ext = str(dst.with_suffix('')), dst.suffix
 
         # Check dst contains src_ext
         if (

@@ -1,5 +1,4 @@
 import logging
-import os
 import tempfile
 from pathlib import Path
 
@@ -56,7 +55,7 @@ class PluginPeriscope:
             )
 
     def subbed(self, filename):
-        return any(os.path.exists(os.path.splitext(filename)[0] + ext) for ext in self.exts)
+        return any(Path(filename).with_suffix(ext).exists() for ext in self.exts)
 
     def on_task_output(self, task, config):
         """Register this as an output plugin.

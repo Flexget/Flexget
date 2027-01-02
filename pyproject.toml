@@ -199,7 +199,6 @@ lint.ignore = [
   "missing-todo-link",                 # We don't require TODO comments to include an issue link.
   "multi-line-summary-second-line",    # Conflicting with "multi-line-summary-first-line"
   "mutable-class-default",             # Maybe can re-enable after https://github.com/astral-sh/ruff/issues/5243
-  "os-path-basename",                  # TODO
   "private-member-access",
   "Q",                                 # Ruff recommends against using this rule alongside the formatter.
   "raise-vanilla-args",
@@ -223,7 +222,6 @@ lint.ignore = [
 ]
 lint.explicit-preview-rules = true
 lint.per-file-ignores."docs/scripts/*" = [ "T20" ]
-lint.per-file-ignores."flexget/*" = [ "PTH" ]  # TODO
 lint.per-file-ignores."scripts/*" = [ "T20" ]
 lint.per-file-ignores."tests/*" = [ "T20" ]
 lint.flake8-type-checking.quote-annotations = true  # Remove when Python 3.13 support is dropped

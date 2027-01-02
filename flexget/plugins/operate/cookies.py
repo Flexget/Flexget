@@ -1,4 +1,5 @@
 import http.cookiejar
+from pathlib import Path
 
 from loguru import logger
 
@@ -145,11 +146,9 @@ class PluginCookies:
 
     def on_task_start(self, task, config):
         """Task starting, install cookiejar."""
-        import os
-
         config = self.prepare_config(config)
         cookie_type = config.get('type')
-        cookie_file = os.path.expanduser(config.get('file'))
+        cookie_file = str(Path(config['file']).expanduser())
         cj = self.cookiejars.get(cookie_file, None)
         if cj is not None:
             logger.debug('Loading cookiejar from cache.')

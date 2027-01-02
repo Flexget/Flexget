@@ -76,7 +76,7 @@ def extract_info(info, archive, to: Path, keep_dirs, test=False):
 
 def get_destination_path(info, to: Path, keep_dirs) -> Path:
     """Generate the destination path for a given file."""
-    path_suffix = info.path if keep_dirs else os.path.basename(info.path)
+    path_suffix = info.path if keep_dirs else Path(info.path).name
     destination = (to / path_suffix).resolve()
     root = to.resolve()
     if not destination.is_relative_to(root):

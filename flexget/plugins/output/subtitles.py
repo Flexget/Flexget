@@ -1,6 +1,6 @@
 import difflib
-import os.path
 import re
+from pathlib import Path
 from xmlrpc.client import ServerProxy
 
 from loguru import logger
@@ -36,7 +36,7 @@ class Subtitles:
         if not isinstance(config, dict):
             config = {}
         config.setdefault('output', task.manager.config_base)
-        config['output'] = os.path.expanduser(config['output'])
+        config['output'] = Path(config['output']).expanduser()
         return config
 
     def on_task_download(self, task, config):
@@ -130,8 +130,8 @@ class Subtitles:
                 subfilename = re.match(
                     '^attachment; filename="(.*)"$', f.headers['content-disposition']
                 ).group(1)
-                outfile = os.path.join(config['output'], subfilename)
-                with open(outfile, 'w') as fp:
+                outfile = config['output'] / subfilename
+                with outfile.open('w') as fp:
                     fp.write(f.raw)
                 f.close()
 

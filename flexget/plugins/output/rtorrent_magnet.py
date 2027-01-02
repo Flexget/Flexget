@@ -1,5 +1,5 @@
-import os
 import re
+from pathlib import Path
 
 from loguru import logger
 
@@ -33,16 +33,15 @@ class PluginRtorrentMagnet:
     schema = {'type': 'string', 'format': 'path'}
 
     def write_torrent_file(self, task, entry, path):
-        path = os.path.join(path, 'meta-{}.torrent'.format(entry['title']))
-        path = os.path.expanduser(path)
+        path = Path(path).expanduser() / 'meta-{}.torrent'.format(entry['title'])
 
         if task.options.test:
             logger.info('Would write: {}', path)
         else:
             logger.info('Writing rTorrent Magnet File: {}', path)
-            with open(path, 'w') as f:
+            with path.open('w') as f:
                 f.write('d10:magnet-uri{}:{}e'.format(len(entry['url']), entry['url']))
-        entry['output'] = path
+        entry['output'] = str(path)
 
     # Run after download plugin to only pick up entries it did not already handle
     @plugin.priority(0)

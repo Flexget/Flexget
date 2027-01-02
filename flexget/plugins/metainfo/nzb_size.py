@@ -1,4 +1,5 @@
 import mimetypes
+from pathlib import Path
 
 from loguru import logger
 
@@ -41,7 +42,7 @@ class NzbSize:
 
                 filename = entry['file']
                 logger.debug('reading {}', filename)
-                with open(filename) as file:
+                with Path(filename).open() as file:
                     try:
                         nzbfiles = nzb_parser.parse(file.read())
                     except Exception:

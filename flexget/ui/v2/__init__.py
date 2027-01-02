@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 from flask import Flask, render_template, send_from_directory
 from flask_compress import Compress
@@ -11,9 +11,9 @@ logger = logger.bind(name='webui')
 config = None
 exists = True
 
-ui_base = os.path.dirname(os.path.realpath(__file__))
-ui_dist = os.path.join(ui_base, 'dist')
-ui_assets = os.path.join(ui_dist, 'assets')
+ui_base = Path(__file__).resolve().parent
+ui_dist = ui_base / 'dist'
+ui_assets = ui_dist / 'assets'
 
 webui_app = Flask(__name__, template_folder=ui_dist)
 Compress(webui_app)
@@ -37,7 +37,7 @@ def register_web_ui(cfg):
     global config, exists
     config = cfg
 
-    if not os.path.exists(ui_dist):
+    if not ui_dist.exists():
         exists = False
         logger.critical(
             'Failed to start web ui,'

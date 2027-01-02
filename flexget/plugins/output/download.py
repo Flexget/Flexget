@@ -84,7 +84,7 @@ class PluginDownload:
         config = self.process_config(config)
 
         # set temporary download path based on user's config setting or use fallback
-        tmp = config.get('temp', os.path.join(task.manager.config_base, 'temp'))
+        tmp = config.get('temp', task.manager.config_base / 'temp')
 
         self.get_temp_files(
             task,
@@ -157,16 +157,14 @@ class PluginDownload:
                 entry.fail(', '.join(errors))
 
     def save_error_page(self, entry, task, page):
-        received = os.path.join(task.manager.config_base, 'received', task.name)
-        if not os.path.isdir(received):
-            os.makedirs(received)
-        filename = os.path.join(
-            received, pathscrub('{}.error'.format(entry['title']), filename=True)
-        )
+        received = task.manager.config_base / 'received' / task.name
+        if not received.is_dir():
+            received.mkdir(parents=True)
+        filename = received / pathscrub('{}.error'.format(entry['title']), filename=True)
         logger.error(
             'Error retrieving {}, the error page has been saved to {}', entry['title'], filename
         )
-        with open(filename, 'wb') as outfile:
+        with filename.open('wb') as outfile:
             outfile.write(page)
 
     def get_temp_files(
@@ -259,18 +257,18 @@ class PluginDownload:
         # expand ~ in temp path
         # TODO: jinja?
         try:
-            tmp_path = os.path.expanduser(tmp_path)
+            tmp_path = Path(tmp_path).expanduser()
         except RenderError as e:
             entry.fail(f'Could not set temp path. Error during string replacement: {e}')
             return
 
         # Clean illegal characters from temp path name
-        tmp_path = pathscrub(tmp_path)
+        tmp_path = Path(pathscrub(str(tmp_path)))
 
         # create if missing
-        if not os.path.isdir(tmp_path):
+        if not tmp_path.is_dir():
             logger.debug('creating tmp_path {}', tmp_path)
-            os.mkdir(tmp_path)
+            tmp_path.mkdir()
 
         # check for write-access
         if not os.access(tmp_path, os.W_OK):
@@ -279,7 +277,7 @@ class PluginDownload:
         # download and write data into a temp file
         tmp_dir = tempfile.mkdtemp(dir=tmp_path)
         fname = hashlib.md5(url.encode('utf-8', 'replace')).hexdigest()
-        datafile = os.path.join(tmp_dir, fname)
+        datafile = Path(tmp_dir) / fname
 
         with task.requests.get(
             url, auth=auth, raise_status=False, headers=headers, stream=True
@@ -296,27 +294,27 @@ class PluginDownload:
                 return
 
             try:
-                with open(datafile, 'wb') as outfile:
+                with datafile.open('wb') as outfile:
                     outfile.writelines(
                         response.iter_content(chunk_size=150 * 1024, decode_unicode=False)
                     )
             except Exception as e:
                 # don't leave futile files behind
                 logger.debug('Download interrupted, removing datafile')
-                os.remove(datafile)
+                datafile.unlink()
                 if isinstance(e, socket.timeout):
                     logger.error('Timeout while downloading file')
                 else:
                     raise
             else:
                 # Do a sanity check on downloaded file
-                if os.path.getsize(datafile) == 0:
+                if datafile.stat().st_size == 0:
                     entry.fail(f'File {datafile} is 0 bytes in size')
-                    os.remove(datafile)
+                    datafile.unlink()
                     return
                 # store temp filename into entry so other plugins may read and modify content
                 # temp file is moved into final destination at self.output
-                entry['file'] = datafile
+                entry['file'] = str(datafile)
                 logger.debug('{} field file set to: {}', entry['title'], entry['file'])
 
         if 'content-type' in response.headers:
@@ -439,7 +437,7 @@ class PluginDownload:
                     raise plugin.PluginError(f'Cannot create path {path}', logger)
 
             # check that temp file is present
-            if not os.path.exists(entry['file']):
+            if not Path(entry['file']).exists():
                 logger.debug('entry: {}', entry)
                 raise plugin.PluginWarning(
                     "Downloaded temp file `{}` doesn't exist!?".format(entry['file'])
@@ -524,11 +522,13 @@ class PluginDownload:
 
     def cleanup_temp_file(self, entry):
         if 'file' in entry:
-            if os.path.exists(entry['file']):
-                logger.debug('removing temp file {} from {}', entry['file'], entry['title'])
-                os.remove(entry['file'])
-            if os.path.exists(os.path.dirname(entry['file'])):
-                shutil.rmtree(os.path.dirname(entry['file']))
+            file = Path(entry['file'])
+            if file.exists():
+                logger.debug('removing temp file {} from {}', file, entry['title'])
+                file.unlink()
+            # A bare file name has the parent `.`, never delete the working directory
+            if file.parent != Path() and file.parent.exists():
+                shutil.rmtree(file.parent)
             del entry['file']
 
     def cleanup_temp_files(self, task):
