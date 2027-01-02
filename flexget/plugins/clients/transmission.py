@@ -567,13 +567,11 @@ class PluginTransmission(TransmissionBase):
 
                         # Get new filename without ext
                         file_ext = Path(file_list[main_id].name).suffix
-                        file_path = os.path.dirname(
-                            os.path.join(download_dir, file_list[main_id].name)
-                        )
+                        file_path = (Path(download_dir) / file_list[main_id].name).parent
                         filename = options['post']['content_filename']
                         if config['host'] == 'localhost' or config['host'] == '127.0.0.1':
                             counter = 1
-                            while os.path.exists(os.path.join(file_path, filename + file_ext)):
+                            while (file_path / (filename + file_ext)).exists():
                                 # Try appending a (#) suffix till a unique filename is found
                                 filename = f'{options["post"]["content_filename"]}({counter})'
                                 counter += 1
@@ -584,7 +582,7 @@ class PluginTransmission(TransmissionBase):
                             )
 
                         for file_id in main_list:
-                            file_ext = os.path.splitext(file_list[file_id].name)[1]
+                            file_ext = Path(file_list[file_id].name).suffix
                             logger.debug(
                                 'File {} renamed to {}',
                                 file_list[file_id].name,
@@ -596,7 +594,7 @@ class PluginTransmission(TransmissionBase):
                                 client.rename_torrent_path(
                                     torrent_info.id,
                                     file_list[file_id].name,
-                                    os.path.basename(str(pathscrub(filename + file_ext))),
+                                    Path(pathscrub(filename + file_ext)).name,
                                 )
                             except TransmissionError:
                                 logger.error(
@@ -712,7 +710,8 @@ class PluginTransmission(TransmissionBase):
         add = options['add']
         if opt_dic.get('path'):
             try:
-                path = os.path.expanduser(entry.render(opt_dic['path']))
+                # Path on the client, must not be normalized for the local OS
+                path = os.path.expanduser(entry.render(opt_dic['path']))  # noqa: PTH111
             except RenderError as e:
                 logger.error('Error setting path for {}: {}', entry['title'], e)
             else:

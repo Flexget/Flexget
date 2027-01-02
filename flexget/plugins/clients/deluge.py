@@ -3,7 +3,7 @@ import os
 import re
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import pendulum
 from loguru import logger
@@ -65,15 +65,15 @@ class DelugePlugin:
     def get_localhost_auth(config_path=None):
         if config_path is None:
             if sys.platform.startswith('win'):
-                auth_file = os.path.join(os.getenv('APPDATA'), 'deluge', 'auth')
+                auth_file = Path(os.getenv('APPDATA')) / 'deluge' / 'auth'
             else:
-                auth_file = os.path.expanduser('~/.config/deluge/auth')
+                auth_file = Path('~/.config/deluge/auth').expanduser()
         else:
-            auth_file = os.path.join(config_path, 'auth')
-        if not os.path.isfile(auth_file):
+            auth_file = Path(config_path) / 'auth'
+        if not auth_file.is_file():
             return None
 
-        with open(auth_file) as auth:
+        with auth_file.open() as auth:
             for line in auth:
                 line = line.strip()
                 if line.startswith('#') or not line:
@@ -362,7 +362,10 @@ class OutputDeluge(DelugePlugin):
             try:
                 path = entry.render(entry.get('path') or config['path'])
                 if path:
-                    add_opts['download_location'] = pathscrub(os.path.expanduser(path))
+                    # Path on the client, must not be normalized for the local OS
+                    add_opts['download_location'] = pathscrub(
+                        os.path.expanduser(path)  # noqa: PTH111
+                    )
             except RenderError as e:
                 logger.error('Could not set path for {}: {}', entry['title'], e)
             for fopt, dopt in self.options.items():
@@ -393,7 +396,7 @@ class OutputDeluge(DelugePlugin):
                     entry.get('move_completed_path') or config['move_completed_path']
                 )
                 modify_opts['move_completed_path'] = pathscrub(
-                    os.path.expanduser(move_completed_path)
+                    os.path.expanduser(move_completed_path)  # noqa: PTH111
                 )
             except RenderError as e:
                 logger.error('Error setting move_completed_path for {}: {}', entry['title'], e)
@@ -426,13 +429,13 @@ class OutputDeluge(DelugePlugin):
                 if entry.get('url', '').startswith('magnet:'):
                     magnet = entry['url']
                 else:
-                    if not os.path.exists(entry['file']):
+                    if not Path(entry['file']).exists():
                         entry.fail(
                             "Downloaded temp file '{}' doesn't exist!".format(entry['file'])
                         )
                         del entry['file']
                         return
-                    with open(entry['file'], 'rb') as f:
+                    with Path(entry['file']).open('rb') as f:
                         filedump = base64.encodebytes(f.read())
 
                 logger.verbose('Adding {} to deluge.', entry['title'])
@@ -580,10 +583,10 @@ class OutputDeluge(DelugePlugin):
 
             def file_exists(filename):
                 # Checks the download path as well as the move completed path for existence of the file
-                if os.path.exists(os.path.join(status['save_path'], filename)):
+                if (Path(status['save_path']) / filename).exists():
                     return True
                 if status.get('move_on_completed') and status.get('move_on_completed_path'):
-                    if os.path.exists(os.path.join(status['move_on_completed_path'], filename)):
+                    if (Path(status['move_on_completed_path']) / filename).exists():
                         return True
                     return None
                 return False
@@ -593,13 +596,8 @@ class OutputDeluge(DelugePlugin):
                 if client.host in ['127.0.0.1', 'localhost']:
                     counter = 2
                     while file_exists(name):
-                        name = ''.join([
-                            os.path.splitext(name)[0],
-                            ' (',
-                            str(counter),
-                            ')',
-                            os.path.splitext(name)[1],
-                        ])
+                        path = PurePath(name)
+                        name = f'{path.with_suffix("").as_posix()} ({counter}){path.suffix}'
                         counter += 1
                 else:
                     logger.debug(
@@ -621,29 +619,25 @@ class OutputDeluge(DelugePlugin):
                 if keep_subs:
                     sub_exts = ['.srt', '.sub']
                     for file in status['files']:
-                        ext = os.path.splitext(file['path'])[1]
+                        ext = PurePath(file['path']).suffix
                         if ext in sub_exts:
                             sub_file = file
                             break
 
                 # check for single file torrents so we dont add unnecessary folders
                 top_files_dir = '/'
-                if os.path.dirname(main_file['path']) not in ('', '/'):
+                main_file_dir = PurePath(main_file['path']).parent.as_posix()
+                if main_file_dir not in ('.', '/'):
                     # check for top folder in user config
-                    if (
-                        opts.get('content_filename')
-                        and os.path.dirname(opts['content_filename']) != ''
-                    ):
-                        top_files_dir = os.path.dirname(opts['content_filename']) + '/'
-                    else:
-                        top_files_dir = os.path.dirname(main_file['path']) + '/'
+                    content_dir = PurePath(opts.get('content_filename') or '').parent.as_posix()
+                    top_files_dir = (content_dir if content_dir != '.' else main_file_dir) + '/'
 
                 if opts.get('content_filename'):
                     # rename the main file
                     big_file_name = (
                         top_files_dir
-                        + os.path.basename(opts['content_filename'])
-                        + os.path.splitext(main_file['path'])[1]
+                        + PurePath(opts['content_filename']).name
+                        + PurePath(main_file['path']).suffix
                     )
                     big_file_name = unused_name(big_file_name)
                     rename(main_file, big_file_name)
@@ -651,8 +645,8 @@ class OutputDeluge(DelugePlugin):
                     # rename subs along with the main file
                     if sub_file is not None and keep_subs:
                         sub_file_name = (
-                            os.path.splitext(big_file_name)[0]
-                            + os.path.splitext(sub_file['path'])[1]
+                            PurePath(big_file_name).with_suffix('').as_posix()
+                            + PurePath(sub_file['path']).suffix
                         )
                         rename(sub_file, sub_file_name)
 
@@ -680,7 +674,7 @@ class OutputDeluge(DelugePlugin):
                         rename_pairs = [
                             (
                                 f['index'],
-                                top_files_dir + '.sparse_files/' + os.path.basename(f['path']),
+                                top_files_dir + '.sparse_files/' + PurePath(f['path']).name,
                             )
                             for f in sparse_files
                         ]
@@ -697,9 +691,9 @@ class OutputDeluge(DelugePlugin):
         )
         if container_directory:
             if big_file_name:
-                folder_structure = big_file_name.split(os.sep)
+                folder_structure = big_file_name.split(os.sep)  # noqa: PTH206
             elif len(status['files']) > 0:
-                folder_structure = status['files'][0]['path'].split(os.sep)
+                folder_structure = status['files'][0]['path'].split(os.sep)  # noqa: PTH206
             else:
                 folder_structure = []
             if len(folder_structure) > 1:

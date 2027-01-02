@@ -3,6 +3,7 @@ import os
 import re
 import ssl
 import xmlrpc.client
+from pathlib import Path
 
 import requests
 from loguru import logger
@@ -241,7 +242,8 @@ class OutputAria2:
         options = config['options']
         try:
             path = entry.get('path', config.get('path', None))
-            options['dir'] = os.path.expanduser(entry.render(path).rstrip('/'))
+            # Paths on the client, must not be normalized for the local OS
+            options['dir'] = os.path.expanduser(entry.render(path).rstrip('/'))  # noqa: PTH111
         except RenderError as e:
             entry.fail(f"failed to render 'path': {e}")
             return None
@@ -275,15 +277,13 @@ class OutputAria2:
                         )
                         if fname_match:
                             fname = fname_match[0]
-                            fname_info = os.path.splitext(fname)
-                            if len(fname_info) == 2:
-                                ext = fname_info[1]
-                                logger.debug(
-                                    'Filename from `{}` is {} with ext `{}`',
-                                    entry['url'],
-                                    fname,
-                                    ext,
-                                )
+                            ext = Path(fname).suffix
+                            logger.debug(
+                                'Filename from `{}` is {} with ext `{}`',
+                                entry['url'],
+                                fname,
+                                ext,
+                            )
 
                 else:
                     ext = add_extension if add_extension[0] == '.' else '.' + add_extension
@@ -298,7 +298,7 @@ class OutputAria2:
                 filename += ext
 
             try:
-                options['out'] = os.path.expanduser(entry.render(filename))
+                options['out'] = os.path.expanduser(entry.render(filename))  # noqa: PTH111
             except RenderError as e:
                 entry.fail(f"failed to render 'filename': {e}")
                 return None
@@ -314,7 +314,7 @@ class OutputAria2:
                 entry.fail('Cannot find torrent file')
                 return None
             return aria2.add_torrent(
-                xmlrpc.client.Binary(open(torrent_file, mode='rb').read()), options
+                xmlrpc.client.Binary(Path(torrent_file).read_bytes()), options
             )
         # handle everything else (except metalink -- which is unsupported)
         # so magnets, https, http, ftp .. etc

@@ -2,7 +2,7 @@ import os
 import re
 import socket
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from time import sleep
 from urllib.parse import urljoin, urlparse, urlsplit
 from xmlrpc import client as xmlrpc_client
@@ -523,7 +523,7 @@ class RTorrentOutputPlugin(RTorrentPluginBase):
     @plugin.priority(135)
     def on_task_output(self, task, config):
         client = RTorrent(
-            os.path.expanduser(config['uri']),
+            os.path.expanduser(config['uri']),  # noqa: PTH111 - URI, not a path
             username=config.get('username'),
             password=config.get('password'),
             digest_auth=config['digest_auth'],
@@ -633,7 +633,7 @@ class RTorrentOutputPlugin(RTorrentPluginBase):
             existing
             and 'directory' in options
             and options['directory'] != existing['base_path']
-            and options['directory'] != os.path.dirname(existing['base_path'])
+            and options['directory'] != str(PurePosixPath(existing['base_path']).parent)
         ):
             try:
                 logger.verbose(
@@ -673,7 +673,7 @@ class RTorrentOutputPlugin(RTorrentPluginBase):
                 raise plugin.PluginError('Temporary download file is missing from entry')
 
             # Verify the temp file exists
-            if not os.path.exists(entry['file']):
+            if not Path(entry['file']).exists():
                 raise plugin.PluginError('Temporary download file is missing from disk')
 
             # Verify valid torrent file
@@ -692,27 +692,25 @@ class RTorrentOutputPlugin(RTorrentPluginBase):
                 files = []
 
                 for f in entry['torrent'].get_filelist():
-                    relative_file_path = os.path.join(f['path'], f['name'])
+                    relative_file_path = Path(f['path']) / f['name']
                     if entry['torrent'].is_multi_file:
-                        relative_file_path = os.path.join(
-                            entry['torrent'].name, relative_file_path
-                        )
-                    file_path = os.path.join(base, relative_file_path)
+                        relative_file_path = entry['torrent'].name / relative_file_path
+                    file_path = base / relative_file_path
                     # TODO: should it simply add the torrent anyway?
-                    if not os.path.exists(file_path) and not os.path.isfile(file_path):
+                    if not file_path.exists():
                         entry.fail(f'{file_path} does not exist. Cannot add fast resume data.')
                         return
                     # cannot bencode floats, so we need to coerce to int
-                    mtime = int(os.path.getmtime(file_path))
+                    mtime = int(file_path.stat().st_mtime)
                     # priority 0 should be "don't download"
                     files.append({'priority': 0, 'mtime': mtime})
 
                 entry['torrent'].set_libtorrent_resume(chunks, files)
                 # Since we modified the torrent, we need to write it to entry['file'] again
-                with open(entry['file'], 'wb+') as f:
+                with Path(entry['file']).open('wb+') as f:
                     f.write(entry['torrent'].encode())
             try:
-                with open(entry['file'], 'rb') as f:
+                with Path(entry['file']).open('rb') as f:
                     torrent_raw = f.read()
             except OSError as e:
                 entry.fail(f'Failed to add to rTorrent {e!s}')
@@ -782,7 +780,7 @@ class RTorrentInputPlugin(RTorrentPluginBase):
 
     def on_task_input(self, task, config):
         client = RTorrent(
-            os.path.expanduser(config['uri']),
+            os.path.expanduser(config['uri']),  # noqa: PTH111 - URI, not a path
             username=config.get('username'),
             password=config.get('password'),
             digest_auth=config['digest_auth'],
@@ -799,11 +797,12 @@ class RTorrentInputPlugin(RTorrentPluginBase):
             return None
 
         entries = []
+        uri = os.path.expanduser(config['uri'])  # noqa: PTH111 - URI, not a path
 
         for torrent in torrents:
             entry = Entry(
                 title=torrent['name'],
-                url='{}/{}'.format(os.path.expanduser(config['uri']), torrent['hash']),
+                url=f'{uri}/{torrent["hash"]}',
                 path=torrent['base_path'],
                 torrent_info_hash=torrent['hash'],
             )

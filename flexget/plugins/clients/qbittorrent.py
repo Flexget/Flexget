@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 import pendulum
 from loguru import logger
@@ -306,7 +306,7 @@ class OutputQBitTorrent:
             raise plugin.PluginError('Not connected.')
 
         multipart_data = {k: (None, v) for k, v in data.items()}
-        with open(file_path, 'rb') as f:
+        with Path(file_path).open('rb') as f:
             multipart_data['torrents'] = f
             if not self._request(
                 'post',
@@ -455,10 +455,10 @@ class OutputQBitTorrent:
                 if 'file' not in entry:
                     entry.fail('File missing?')
                     continue
-                if not os.path.exists(entry['file']):
-                    tmp_path = os.path.join(task.manager.config_base, 'temp')
+                if not Path(entry['file']).exists():
+                    tmp_path = task.manager.config_base / 'temp'
                     logger.debug('entry: {}', entry)
-                    logger.debug('temp: {}', ', '.join(os.listdir(tmp_path)))
+                    logger.debug('temp: {}', ', '.join(p.name for p in tmp_path.iterdir()))
                     entry.fail("Downloaded temp file '{}' doesn't exist!?".format(entry['file']))
                     continue
                 self.add_torrent_file(entry, form_data, config['verify_cert'])
