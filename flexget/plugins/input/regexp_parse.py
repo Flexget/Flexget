@@ -1,5 +1,5 @@
-import os
 import re
+from pathlib import Path
 
 from loguru import logger
 
@@ -157,13 +157,12 @@ class RegexpParse:
     @plugin.internet(logger)
     def on_task_input(self, task, config):
         source = config['source']
-        path = os.path.expanduser(source)
+        path = Path(source).expanduser()
         encoding = config.get('encoding')
 
         # if it's a file open it and read into content (assume utf-8 encoding)
-        if os.path.isfile(path):
-            with open(path, encoding=encoding or 'utf-8') as u:
-                content = u.read()
+        if path.is_file():
+            content = path.read_text(encoding=encoding or 'utf-8')
         # else use requests to get the data
         else:
             resp = task.requests.get(source)

@@ -135,9 +135,9 @@ class TorrentMatch:
                         ):
                             # if the filename with ext is contained in 'location', we must grab its parent as path
                             if torrent_file.path.name in str(local_entry['location']):
-                                entry['path'] = Path(local_entry['location']).parent
+                                entry['path'] = str(Path(local_entry['location']).parent)
                             else:
-                                entry['path'] = local_entry['location']
+                                entry['path'] = str(local_entry['location'])
                             logger.debug('Path for {} set to {}', entry['title'], entry['path'])
                             matched_entries.add(entry)
                             break
@@ -154,10 +154,10 @@ class TorrentMatch:
                             # we need to find the path that contains the torrent name since it's multi-file
                             if not path:
                                 # attempt to extract path from the absolute file path
-                                path = str(local_file.path)
+                                path = local_file.path
 
-                                while entry['torrent'].name in path:
-                                    path = os.path.dirname(path)
+                                while entry['torrent'].name in str(path):
+                                    path = Path(path).parent
 
                             candidate_files.append(local_file)
 
@@ -186,7 +186,7 @@ class TorrentMatch:
                     if matches == len(torrent_files) or max_size_difference >= size_difference:
                         matched_entries.add(entry)
                         # set the path of the torrent entry
-                        entry['path'] = path
+                        entry['path'] = str(path)
 
                         logger.debug('Torrent {} matched path {}', entry['title'], entry['path'])
                         # TODO: keep searching for even better matches?
