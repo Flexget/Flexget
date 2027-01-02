@@ -2,6 +2,8 @@ import pytest
 
 from flexget.components.parsing.parsers.parser_guessit import ParserGuessit
 from flexget.components.parsing.parsers.parser_internal import ParserInternal
+from flexget.utils.parsers.generic import ParseWarning
+from flexget.utils.parsers.series import SeriesParser
 
 
 class TestSeriesParser:
@@ -881,3 +883,11 @@ class TestSeriesParser:
         s = parse_valid('Show Name', '[Grp] Show Name 2nd Season - 05 [1080p]', **kwargs)
         assert s.identifier == 'S02E05'
         parse_invalid('Show Name', '[Grp] Show Name Other - 05 [1080p]', **kwargs)
+
+
+class TestInternalSeriesParser:
+    def test_parse_warning_is_printable(self):
+        parser = SeriesParser(name='Show')
+        with pytest.raises(ParseWarning, match='cannot find any series numbering') as exc_info:
+            parser.parse('Show foo')
+        assert 'cannot find' in repr(exc_info.value)

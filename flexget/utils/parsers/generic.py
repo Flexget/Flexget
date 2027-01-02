@@ -9,11 +9,8 @@ class ParseWarning(Warning):
         self.parsed = parsed
         self.kwargs = kwargs
 
-    def __unicode__(self):
-        return self.value
-
     def __str__(self):
-        return self.__unicode__().encode('utf-8')
+        return self.value
 
     def __repr__(self):
         return f'ParseWarning({self}, **{self.kwargs!r})'
