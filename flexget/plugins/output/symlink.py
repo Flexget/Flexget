@@ -107,23 +107,10 @@ class Symlink:
                 entry.fail('Failed to create {}link, {}'.format(config['link_type'], e))
 
     def hard_link_dir(self, path, destination, existing):
-        if not destination.exists():
-            try:
-                destination.mkdir(parents=True)
-            except OSError as e:
-                # Raised when it already exists, but are there other cases?
-                logger.debug('Failed to create destination dir {}: {}', destination, e)
-        # 'recursively' traverse and hard link
-        working_dir = Path.cwd()
-        os.chdir(path)  # change working dir to make dir joins easier
-        for root, dirs, files in os.walk('.'):
-            dst_dir = (destination / root).absolute()
-            for d in dirs:
-                try:
-                    Path(d).mkdir()
-                except OSError as e:
-                    # Raised when it already exists, but are there other cases?
-                    logger.debug('Failed to create subdir {}: {}', d, e)
+        # List everything before creating anything, in case the destination is inside the source
+        for root, _, files in list(os.walk(path)):
+            dst_dir = destination / Path(root).relative_to(path)
+            dst_dir.mkdir(parents=True, exist_ok=True)
             for f in files:
                 src_file = Path(root) / f
                 dst_file = dst_dir / f
@@ -134,8 +121,6 @@ class Symlink:
                     logger.debug('Failed to create hardlink for file {}: {}', f, e)
                     if existing == 'fail':
                         raise  # reraise to fail the entry in the calling function
-
-        os.chdir(working_dir)
 
 
 @event('plugin.register')

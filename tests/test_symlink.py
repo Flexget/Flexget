@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import stat
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 from jinja2 import Template
 
-if TYPE_CHECKING:
-    from pathlib import Path
+from flexget.plugins.output.symlink import Symlink
 
 dirname = 'symlink_test_dir'
 subdirs = ['hardlink', 'softlink']
@@ -108,6 +107,31 @@ class TestSymlink:
 
         assert hardlink_dir.exists(), f'{hardlink_dir} should exist'
         assert is_hard_link(test2, hardlink_dir / 'test2.mkv')
+
+    def test_hardlink_nested_dir(self, execute_task, tmp_path):
+        source = tmp_path / dirname / 'test2'
+        nested = source / 'a' / 'b'
+        nested.mkdir(parents=True)
+        (source / 'empty').mkdir()
+        (nested / 'test2.mkv').write_text('')
+        working_dir = Path.cwd()
+        task = execute_task('test_hardlink_dir')
+        hardlink_dir = tmp_path / dirname / 'hardlink' / 'test2'
+
+        assert not task.failed
+        assert is_hard_link(nested / 'test2.mkv', hardlink_dir / 'a' / 'b' / 'test2.mkv')
+        assert (hardlink_dir / 'empty').is_dir()
+        assert sorted(path.name for path in source.iterdir()) == ['a', 'empty']
+        assert Path.cwd() == working_dir
+
+    def test_hardlink_dir_inside_source(self, tmp_path):
+        """Creating directories inside the source must not be picked up while walking it."""
+        (tmp_path / 'out').mkdir()
+        (tmp_path / 'file').write_text('')
+        destination = tmp_path / 'out' / 'copy'
+        Symlink().hard_link_dir(tmp_path, destination, 'fail')
+
+        assert sorted(path.name for path in destination.rglob('*')) == ['file', 'out']
 
     def test_hardlink_fail(self, execute_task, tmp_path):
         (tmp_path / dirname / 'test1.mkv').write_text('')
