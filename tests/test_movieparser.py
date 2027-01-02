@@ -83,3 +83,14 @@ class TestParser:
     )
     def test_proper_count(self, parse, data, proper_count):
         assert parse(data).proper_count == proper_count
+
+    @pytest.mark.parametrize(
+        ('data', 'name'),
+        [
+            ('Foobar IMAX 2009 1080p', 'Foobar'),
+            ('Fooimax 2018 1080p', 'Fooimax'),
+            ('Extended Title 2009 Foo Extended', 'Extended Title'),
+        ],
+    )
+    def test_internal_name_cut(self, data, name):
+        assert ParserInternal().parse_movie(data).name == name

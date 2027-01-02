@@ -9,11 +9,8 @@ class ParseWarning(Warning):
         self.parsed = parsed
         self.kwargs = kwargs
 
-    def __unicode__(self):
-        return self.value
-
     def __str__(self):
-        return self.__unicode__().encode('utf-8')
+        return self.value
 
     def __repr__(self):
         return f'ParseWarning({self}, **{self.kwargs!r})'
@@ -34,16 +31,16 @@ def name_to_re(name, ignore_prefixes=None, parser=None):
     parenthetical = None
     if name.endswith(')'):
         p_start = name.rfind('(')
-        if p_start != -1:
+        if p_start > 0:
             parenthetical = re.escape(name[p_start + 1 : -1])
-            name = name[: p_start - 1]
+            name = name[:p_start].rstrip()
     # Blanks are any non word characters except & and _
     blank = r'(?:[^\w&]|_)'
     ignore = '(?:' + '|'.join(ignore_prefixes) + ')?'
     res = re.sub(re.compile(blank + '+'), ' ', name)
     res = res.strip()
     # accept either '&' or 'and'
-    res = re.sub(' (&|and) ', ' (?:and|&) ', res)
+    res = re.sub(' (&|and) ', ' (?:and|&) ', res, flags=re.IGNORECASE)
     # The replacement has a regex escape in it (\w) which needs to be escaped again in python 3.7+
     res = re.sub(' +', blank.replace('\\', '\\\\') + '*', res)
     if parenthetical:

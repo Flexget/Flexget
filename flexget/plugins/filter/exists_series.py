@@ -6,13 +6,8 @@ from flexget import plugin
 from flexget.config_schema import one_or_more
 from flexget.event import event
 from flexget.utils.log import log_once
+from flexget.utils.parsers.generic import ParseWarning
 from flexget.utils.template import RenderError
-
-try:
-    # NOTE: Importing other plugins is discouraged!
-    from flexget.components.parsing import parsers as plugin_parsers
-except ImportError:
-    raise plugin.DependencyError(issued_by=__name__, missing='parsers')
 
 logger = logger.bind(name='exists_series')
 
@@ -99,7 +94,7 @@ class FilterExistsSeries:
                         disk_parser = plugin.get('parsing', self).parse_series(
                             data=filename.name, name=series_parser.name
                         )
-                    except plugin_parsers.ParseWarning as pw:
+                    except ParseWarning as pw:
                         disk_parser = pw.parsed
                         log_once(pw.value, logger=logger)
                     if disk_parser.valid:

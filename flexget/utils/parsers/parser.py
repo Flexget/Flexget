@@ -9,16 +9,12 @@ class TitleParser:
     editions = ['dc', 'extended', 'uncut', 'remastered', 'unrated', 'theatrical', 'chrono', 'se']
 
     # TODO: All of the quality related keywords can probably be removed from here, as the quality module handles them
-    codecs = ['x264', 'x.264', 'h264', 'h.264', 'XViD']
-
     # lowercase required
     cutoffs = [
         'limited',
         'xvid',
         'h264',
         'x264',
-        'h.264',
-        'x.264',
         'screener',
         'unrated',
         '3d',
@@ -35,16 +31,9 @@ class TitleParser:
 
     remove = ['imax']
 
-    sounds = ['AC3', 'DD5.1', 'DTS']
-
     @staticmethod
     def re_not_in_word(regexp):
         return r'(?<![^\W_])' + regexp + r'(?![^\W_])'
-
-    @staticmethod
-    def strip_spaces(text):
-        """Remove all unnecessary duplicate spaces from a text."""
-        return ' '.join(text.split())
 
     @staticmethod
     def remove_words(text, words, not_in_word=False):

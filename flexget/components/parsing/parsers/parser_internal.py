@@ -14,24 +14,15 @@ from .parser_common import MovieParseResult, SeriesParseResult
 logger = logger.bind(name='parser_internal')
 
 
-try:
-    preferred_clock = time.process_time
-except AttributeError:
-    preferred_clock = time.clock
-
-
 class ParserInternal:
     # movie_parser API
 
     @plugin.priority(1)
     def parse_movie(self, data, **kwargs):
         logger.debug('Parsing movie: `{}` kwargs: {}', data, kwargs)
-        start = preferred_clock()
+        start = time.process_time()
         parser = MovieParser()
-        try:
-            parser.parse(data)
-        except ParseWarning as pw:
-            log_once(pw.value, logger=logger)
+        parser.parse(data)
         result = MovieParseResult(
             data=data,
             name=parser.name,
@@ -40,14 +31,14 @@ class ParserInternal:
             proper_count=parser.proper_count,
             valid=bool(parser.name),
         )
-        logger.debug('Parsing result: {} (in {} ms)', parser, (preferred_clock() - start) * 1000)
+        logger.debug('Parsing result: {} (in {} ms)', parser, (time.process_time() - start) * 1000)
         return result
 
     # series_parser API
     @plugin.priority(1)
     def parse_series(self, data, **kwargs):
         logger.debug('Parsing series: `{}` kwargs: {}', data, kwargs)
-        start = preferred_clock()
+        start = time.process_time()
         parser = SeriesParser(**kwargs)
         try:
             parser.parse(data)
@@ -70,7 +61,7 @@ class ParserInternal:
             strict_name=parser.strict_name,
             identified_by=parser.identified_by,
         )
-        logger.debug('Parsing result: {} (in {} ms)', parser, (preferred_clock() - start) * 1000)
+        logger.debug('Parsing result: {} (in {} ms)', parser, (time.process_time() - start) * 1000)
         return result
 
 

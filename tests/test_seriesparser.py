@@ -1,7 +1,11 @@
+from datetime import datetime
+
 import pytest
 
 from flexget.components.parsing.parsers.parser_guessit import ParserGuessit
 from flexget.components.parsing.parsers.parser_internal import ParserInternal
+from flexget.utils.parsers.generic import ParseWarning
+from flexget.utils.parsers.series import SeriesParser
 
 
 class TestSeriesParser:
@@ -881,3 +885,47 @@ class TestSeriesParser:
         s = parse_valid('Show Name', '[Grp] Show Name 2nd Season - 05 [1080p]', **kwargs)
         assert s.identifier == 'S02E05'
         parse_invalid('Show Name', '[Grp] Show Name Other - 05 [1080p]', **kwargs)
+
+    @pytest.mark.parametrize(
+        ('name', 'title'),
+        [
+            ('Show(US)', 'Show US S01E02'),
+            ('Show(US)', 'Show S01E02'),
+            ('Foo And Bar', 'Foo & Bar S01E02'),
+            ('FOO AND BAR', 'Foo & Bar S01E02'),
+        ],
+    )
+    def test_name_matching(self, parse_valid, name, title):
+        assert parse_valid(name, title).identifier == 'S01E02'
+
+
+class TestInternalSeriesParser:
+    def test_parse_warning_is_printable(self):
+        parser = SeriesParser(name='Show')
+        with pytest.raises(ParseWarning, match='cannot find any series numbering') as exc_info:
+            parser.parse('Show foo')
+        assert 'cannot find' in repr(exc_info.value)
+
+    def test_ep_regexp_unmatched_group(self):
+        """Match without an episode is skipped in favor of the other regexps."""
+        parser = SeriesParser(name='Show', ep_regexps=[r'foo(\d)(?:bar(\d))?'])
+        parser.parse('Show foo1 S02E03')
+        assert parser.id == (2, 3)
+
+    def test_date_regexp_unmatched_group(self):
+        parser = SeriesParser(
+            name='Show',
+            identified_by='date',
+            date_regexps=[r'on(\d{4})x(\d\d)x(\d\d)|at(\d{4})x(\d\d)x(\d\d)'],
+            date_yearfirst=True,
+            date_dayfirst=False,
+        )
+        parser.parse('Show at2011x10x25')
+        assert parser.id == datetime(2011, 10, 25)
+
+    @pytest.mark.parametrize('identified_by', ['ep', 'auto'])
+    def test_prefer_specials_with_number(self, identified_by):
+        """Number in the title must not override already found episode as SEE format (S05E10)."""
+        parser = SeriesParser(name='Show', identified_by=identified_by, prefer_specials=True)
+        parser.parse('Show S01E02 Special Area 510')
+        assert parser.id_type == 'special'
