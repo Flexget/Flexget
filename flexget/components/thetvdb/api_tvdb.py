@@ -472,12 +472,51 @@ class TVDBSeriesSearchResult(Base):
         return False
 
 
+def _tvmaze_series_id(name):
+    """Resolve a TheTVDB series id through TVMaze."""
+    try:
+        from flexget.components.tvmaze.api_tvmaze import APITVMaze
+
+        # shortcut: TVMaze fallback only matches titles TVMaze indexes (mainly English), upgrade if localized names matter
+        series = APITVMaze.series_lookup(series_name=name)
+    except (ImportError, LookupError) as e:
+        logger.debug('Unable to resolve {} through TVMaze: {}', name, e)
+        return None
+    tvdb_id = series.tvdb_id if series else None
+    if tvdb_id:
+        logger.debug('TheTVDB name search failed for {!r}, using TVMaze TVDB ID {}', name, tvdb_id)
+    return tvdb_id
+
+
+def _tvmaze_series_id_after_404(error, name):
+    """Return a TVMaze-resolved TVDB id only for TheTVDB 404 errors."""
+    if getattr(getattr(error, 'response', None), 'status_code', None) != 404:
+        raise error
+    tvdb_id = _tvmaze_series_id(name)
+    if not tvdb_id:
+        raise error
+    return tvdb_id
+
+
+def _search_series_by_name(name, language=None):
+    """Search TheTVDB by name, falling back to TVMaze when name search returns 404."""
+    try:
+        return TVDBRequest().get('search/series', name=name, language=language)
+    except requests.RequestException as e:
+        tvdb_id = _tvmaze_series_id_after_404(e, name)
+        series = TVDBRequest().get(f'series/{tvdb_id}', language=language)
+        return [series] if series else []
+
+
 def find_series_id(name, language=None):
     """Look up the tvdb id for a series."""
     try:
         series = TVDBRequest().get('search/series', name=name, language=language)
     except requests.RequestException as e:
-        raise LookupError(f'Unable to get search results for {name}: {e}')
+        try:
+            return _tvmaze_series_id_after_404(e, name)
+        except requests.RequestException as fallback_error:
+            raise LookupError(f'Unable to get search results for {name}: {fallback_error}')
 
     name = name.lower()
 
@@ -731,12 +770,14 @@ def search_for_series(
     if imdb_id:
         lookup_term = imdb_id
         lookup_url = f'search/series?imdbId={imdb_id}'
+        search_by_name = False
     elif zap2it_id:
         lookup_term = zap2it_id
         lookup_url = f'search/series?zap2itId={zap2it_id}'
+        search_by_name = False
     elif search_name:
         lookup_term = search_name
-        lookup_url = f'search/series?name={search_name}'
+        search_by_name = True
     else:
         raise LookupError('not enough parameters for lookup')
     series_search_results = []
@@ -752,7 +793,10 @@ def search_for_series(
     if not series_search_results or any(series.expired for series in series_search_results):
         try:
             logger.debug('trying to fetch TVDB search results from TVDB')
-            fetched_results = TVDBRequest().get(lookup_url, language=language)
+            if search_by_name:
+                fetched_results = _search_series_by_name(search_name, language=language)
+            else:
+                fetched_results = TVDBRequest().get(lookup_url, language=language)
         except requests.RequestException as e:
             raise LookupError(f'Error searching series from TVDb ({e})')
         series_search_results = [
