@@ -1,8 +1,18 @@
 import pytest
+from requests.cookies import cookiejar_from_dict
+
+from flexget.plugins.input import npo_watchlist
+
+
+@pytest.fixture
+def logged_in(monkeypatch):
+    """Start with a logged in session, for tests whose cassette does not contain the login."""
+    monkeypatch.setattr(
+        npo_watchlist.requests, 'cookies', cookiejar_from_dict({'isAuthenticatedUser': '1'})
+    )
 
 
 @pytest.mark.online
-@pytest.mark.xdist_group(name='npo_watchlist')
 class TestNpoWatchlistInfo:
     config = """
         tasks:
@@ -67,7 +77,7 @@ class TestNpoWatchlistInfo:
 
 
 @pytest.mark.online
-@pytest.mark.xdist_group(name='npo_watchlist')
+@pytest.mark.usefixtures('logged_in')
 class TestNpoWatchlistPremium:
     config = """
         tasks:
@@ -92,7 +102,7 @@ class TestNpoWatchlistPremium:
 
 
 @pytest.mark.online
-@pytest.mark.xdist_group(name='npo_watchlist')
+@pytest.mark.usefixtures('logged_in')
 class TestNpoWatchlistLanguageTheTVDBLookup:
     config = """
         tasks:
