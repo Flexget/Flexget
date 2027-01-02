@@ -143,53 +143,39 @@ class MQTTNotifier:
         client.on_publish = on_publish_cb
         client.on_disconnect = on_disconnect_cb
 
-        # Handle SSL/TLS communication w/out certificate authentication
-        if not config.get('certificates', {}).get('client_cert') and config.get(
-            'encrypted_communication'
-        ):
-            client.tls_set(
-                ca_certs=config.get('certificates', {}).get('broker_ca_cert'),
-                certfile=None,
-                keyfile=None,
-                cert_reqs=ssl.CERT_NONE,
-            )
-
-            client.tls_insecure_set(True)
-
-            logger.verbose('Basic SSL/TLS encrypted communications enabled')
-            logger.verbose('TLS insecure cert mode enabled. Broker cert will not be validated')
-
-        # Handle SSL/TLS communication with certificate authentication
-        if config.get('certificates'):
-            certs = config['certificates']
+        # Handle SSL/TLS communication, with or without a client certificate
+        certs = config.get('certificates', {})
+        if certs or config.get('encrypted_communication'):
             logger.debug('TLS certificate config: {}', certs)
 
-            tls_version_map = {
-                'tlsv1.2': ssl.PROTOCOL_TLSv1_2,
-                'tlsv1.1': ssl.PROTOCOL_TLSv1_1,
-                'tlsv1': ssl.PROTOCOL_TLSv1,
-                '': None,
-            }
-            tls_version = tls_version_map.get(certs.get('tls_version'), ssl.PROTOCOL_TLSv1_2)
-            logger.verbose('TLS version is {}', tls_version)
+            # None negotiates the highest version supported by both sides
+            tls_version = None
+            if version_name := certs.get('tls_version'):
+                # These constants are missing from some Python builds, so only look up the needed one
+                constant = {
+                    'tlsv1.2': 'PROTOCOL_TLSv1_2',
+                    'tlsv1.1': 'PROTOCOL_TLSv1_1',
+                    'tlsv1': 'PROTOCOL_TLSv1',
+                }[version_name]
+                tls_version = getattr(ssl, constant, None)
+                if tls_version is None:
+                    raise PluginWarning(f'This Python does not support tls_version {version_name}')
+            logger.verbose('TLS version is {}', tls_version or 'negotiated automatically')
 
-            cert_required = (
-                ssl.CERT_REQUIRED if certs.get('validate_broker_cert', True) else ssl.CERT_NONE
-            )
-
+            validate_cert = certs.get('validate_broker_cert', True)
+            # This also enables or disables the hostname check to match `cert_reqs`
             client.tls_set(
                 ca_certs=certs.get('broker_ca_cert'),
                 certfile=certs.get('client_cert'),
                 keyfile=certs.get('client_key'),
-                cert_reqs=cert_required,
+                cert_reqs=ssl.CERT_REQUIRED if validate_cert else ssl.CERT_NONE,
                 tls_version=tls_version,
             )
 
-            if not certs.get('validate_broker_cert'):
-                client.tls_insecure_set(True)
-                logger.debug('TLS insecure cert mode enabled. Broker cert will not be validated')
-            else:
+            if validate_cert:
                 logger.debug('TLS secure cert mode enabled. Broker cert will be validated')
+            else:
+                logger.warning('Broker cert will not be validated, the connection is not secure')
 
         # Handle user/pass authentication
         if config.get('username'):
@@ -207,7 +193,7 @@ class MQTTNotifier:
                 sha256(str(None).encode('utf-8')).hexdigest(),
             )
 
-            client.username_pw_set = (config.get('username'), config.get('password'))
+            client.username_pw_set(config.get('username'), config.get('password'))
 
         try:
             logger.verbose(

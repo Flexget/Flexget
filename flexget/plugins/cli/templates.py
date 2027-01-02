@@ -26,7 +26,7 @@ def list_file_templates(manager, options):
         else:
             plugin = '-'
         name = template_name.replace('.template', '').split('/')[-1]
-        with Path(template.filename).open() as contents:
+        with Path(template.filename).open(encoding='utf-8') as contents:
             table.add_row(name, plugin, template.filename, contents.read().strip())
 
     console(table)

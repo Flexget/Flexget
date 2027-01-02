@@ -10,7 +10,7 @@ concurrency:
   group: test-${{ github.event.number || github.ref || github.run_id }}
   cancel-in-progress: true
 env:
-  UV_VERSION: 0.13.6 # renovate: datasource=pypi depName=uv
+  UV_VERSION: 0.14.0 # renovate: datasource=pypi depName=uv
 jobs:
   tests:
     name: py${{ matrix.python-version }} ${{ matrix.operating-system }}
@@ -19,7 +19,17 @@ jobs:
     strategy:
       matrix:
         python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
-        operating-system: [windows-latest, macos-latest, ubuntu-latest]
+        # macOS runners are scarce, and a job that never gets one blocks the merge.
+        # Skip macOS in the merge queue, as it has already run on the PR.
+        operating-system: ${{ fromJSON(github.event_name == 'merge_group' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "macos-latest", "ubuntu-latest"]') }}
+        # Only test the oldest and newest Python on macOS.
+        exclude:
+          - operating-system: macos-latest
+            python-version: '3.12'
+          - operating-system: macos-latest
+            python-version: '3.13'
+          - operating-system: macos-latest
+            python-version: '3.14'
       fail-fast: false
     env:
       VCR_RECORD_MODE: none
@@ -41,13 +51,13 @@ jobs:
         run: uv run --group test pytest -m 'require_optional_deps' -n logical --allow-hosts ::1,127.0.0.1 --cov --cov-append --cov-report=xml --dist loadgroup --junit-xml optional_test_results.xml
       - name: Upload test results to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           files: core_test_results.xml,optional_test_results.xml
           report_type: test_results
           token: ${{ secrets.CODECOV_TOKEN }}
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           name: ${{ matrix.operating-system }}-${{ matrix.python-version }}
           token: ${{ secrets.CODECOV_TOKEN }}

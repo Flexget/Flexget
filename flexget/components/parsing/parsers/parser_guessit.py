@@ -10,6 +10,7 @@ from flexget import plugin
 from flexget.event import event
 from flexget.utils import qualities
 from flexget.utils.parsers.generic import ParseWarning, default_ignore_prefixes, name_to_re
+from flexget.utils.parsers.series import parse_anime_episode
 from flexget.utils.tools import ReList
 
 from .parser_common import MovieParseResult, SeriesParseResult
@@ -42,6 +43,8 @@ _id_regexps = Rebulk().functional(
 
 
 def rules_builder(config):
+    # DDPA is Dolby Digital Plus with Atmos, guessit does not know about it
+    config['audio_codec']['audio_codec']['Dolby Digital Plus']['string'].append('DDPA')
     rebulk = rebulk_builder(config)
     rebulk.rebulk(_id_regexps)
     return rebulk
@@ -88,7 +91,7 @@ class ParserGuessit:
             'allowed_countries': ['us', 'uk', 'gb'],
             'single_value': True,
         }
-        options['episode_prefer_number'] = options.get('identified_by') != 'ep'
+        options['episode_prefer_number'] = options.get('identified_by') not in ('ep', 'anime')
         if options.get('allow_groups'):
             options['expected_group'] = options['allow_groups']
         if 'date_yearfirst' in options:
@@ -138,7 +141,7 @@ class ParserGuessit:
 
         return source
 
-    def _quality(self, guessit_result):
+    def _quality(self, guessit_result, data):
         """Generate a FlexGet Quality from a guessit result."""
         resolution = normalize_component(guessit_result.values_list.get('screen_size'))
         other = normalize_component(guessit_result.values_list.get('other'))
@@ -175,7 +178,14 @@ class ParserGuessit:
                     f'Guessit quality returned type {type(component)}: {component}. Expected str or list.',
                 )
 
-        return qualities.Quality(' '.join(flattened_qualities))
+        quality = qualities.Quality(' '.join(flattened_qualities))
+        # Guessit does not know all of our color ranges (e.g. HDR10+), so use our own parsing for
+        # those. The title is skipped, as it may contain something that looks like a color range.
+        title = guessit_result.matches['title']
+        color_range = qualities.Quality(data[title[0].end if title else 0 :]).color_range
+        if color_range:
+            quality.color_range = color_range
+        return quality
 
     # movie_parser API
     def parse_movie(self, data, **kwargs):
@@ -190,7 +200,7 @@ class ParserGuessit:
             name=guess_result.get('title'),
             year=guess_result.get('year'),
             proper_count=self._proper_count(guess_result),
-            quality=self._quality(guess_result),
+            quality=self._quality(guess_result, data),
             release_group=guess_result.get('release_group'),
             valid=bool(
                 guess_result.get('title')
@@ -222,6 +232,20 @@ class ParserGuessit:
         if parse_type:
             guessit_options['type'] = parse_type
 
+        name = kwargs.get('name')
+        identified_by = kwargs.get('identified_by', 'auto')
+        anime_match = None
+        if identified_by == 'anime' and name:
+            name_end = self._find_name_end(data, guessit_options)
+            if name_end:
+                try:
+                    anime_match = parse_anime_episode(
+                        data[name_end:], strict=kwargs.get('strict_name', False)
+                    )
+                except ValueError as e:
+                    logger.debug('Not parsing `{}`: {}', data, e)
+                    return SeriesParseResult(data=data, valid=False)
+
         try:
             guess_result = guessit_api.guessit(data, options=guessit_options)
         except GuessitException:
@@ -231,7 +255,6 @@ class ParserGuessit:
         if guess_result.get('type') != 'episode':
             valid = False
 
-        name = kwargs.get('name')
         country = str(guess_result.get('country', ''))
         if not name:
             name = guess_result.get('title', '')
@@ -260,12 +283,12 @@ class ParserGuessit:
                         continue
                     break
             # Check the name doesn't end mid-word (guessit might put the border before or after the space after title)
-            if (
-                data[title_end - 1].isalnum() and len(data) <= title_end
-            ) or not self._is_valid_name(data, guessit_options=guessit_options):
+            if (data[title_end - 1].isalnum() and len(data) <= title_end) or not (
+                anime_match or self._find_name_end(data, guessit_options)
+            ):
                 valid = False
             # If we are in exact mode, make sure there is nothing after the title
-            if kwargs.get('strict_name'):
+            if kwargs.get('strict_name') and not anime_match:
                 post_title = sys.maxsize
                 for match_type, matches in guess_result.matches.items():
                     if match_type in ['season', 'episode', 'date', 'regexpId']:
@@ -288,7 +311,7 @@ class ParserGuessit:
             # guessit >=2.1.4 returns a list for multi-packs, but we just want the first one and the number of eps
             episode = episode[0]
         date = guess_result.get('date')
-        quality = self._quality(guess_result)
+        quality = self._quality(guess_result, data)
         proper_count = self._proper_count(guess_result)
         group = guess_result.get('release_group')
         # Validate group with from_group
@@ -321,20 +344,23 @@ class ParserGuessit:
         else:
             episodes = len(guess_result.values_list['episode'])
 
-        if episodes > 3:
-            valid = False
-        if 'season' in guess_result.values_list and len(guess_result.values_list['season']) > 1:
+        if anime_match:
+            # Guessit does not reliably understand this numbering, don't use any of its results
+            season, episode, version = anime_match
+            episodes = 1
+            if version:
+                proper_count = max(proper_count, version - 1)
+        elif episodes > 3 or len(guess_result.values_list.get('season', [])) > 1:
             valid = False
         if disc is not None:
             # Disc's are not supported
             valid = False
 
-        identified_by = kwargs.get('identified_by', 'auto')
         identifier_type, identifier, season_pack = None, None, False
         if identified_by in ['date', 'auto'] and date:
             identifier_type = 'date'
             identifier = date
-        if not identifier_type and identified_by in ['ep', 'auto']:
+        if not identifier_type and identified_by in ['ep', 'anime', 'auto']:
             if episode is not None:
                 if season is None and kwargs.get('allow_seasonless', True):
                     if 'part' in guess_result:
@@ -394,10 +420,8 @@ class ParserGuessit:
         return parsed
 
     # TODO: The following functions are sort of legacy. No idea if they should be changed.
-    def _is_valid_name(self, data, guessit_options):
-        if not guessit_options.get('name'):
-            return True
-        # name end position
+    def _find_name_end(self, data, guessit_options):
+        """Return end position of the series name in data, 0 if name does not match."""
         name_end = 0
 
         # regexp name matching
@@ -426,8 +450,7 @@ class ParserGuessit:
                 [regexp.pattern for regexp in name_regexps],
                 data,
             )
-            return False
-        return True
+        return name_end
 
     def _is_valid_groups(self, group, allow_groups):
         if not allow_groups:

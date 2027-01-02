@@ -128,9 +128,6 @@ class RegexpParse:
         'additionalProperties': False,
     }
 
-    def __init__(self):
-        self.required = []
-
     def flagstr_to_flags(self, flag_str):
         """Turn a comma separated list of flags into the int value."""
         combined_flags = 0
@@ -149,9 +146,9 @@ class RegexpParse:
             compiled_regexps.append(re.compile(dic['regexp'], flags))
         return compiled_regexps
 
-    def isvalid(self, entry):
+    def isvalid(self, entry, required):
         """Check to make sure that all required fields are present in the entry."""
-        for key in self.required:
+        for key in required:
             if key not in entry:
                 return False
         return entry.isvalid()
@@ -159,15 +156,16 @@ class RegexpParse:
     @cached('regexp_parse')
     @plugin.internet(logger)
     def on_task_input(self, task, config):
-        url = config['source']
+        source = config['source']
+        path = Path(source).expanduser()
         encoding = config.get('encoding')
 
         # if it's a file open it and read into content (assume utf-8 encoding)
-        if Path(url).expanduser().is_file():
-            content = Path(url).read_text(encoding=encoding or 'utf-8')
+        if path.is_file():
+            content = path.read_text(encoding=encoding or 'utf-8')
         # else use requests to get the data
         else:
-            resp = task.requests.get(url)
+            resp = task.requests.get(source)
             if encoding:
                 resp.encoding = encoding
             content = resp.text
@@ -187,12 +185,13 @@ class RegexpParse:
 
         # holds all the regex in a dict for the field they are trying to fill
         key_to_regexps = {}
+        required = []
 
         # put every key in keys into the rey_to_regexps list
         for key, value in config['keys'].items():
             key_to_regexps[key] = self.compile_regexp_dict_list(value['regexps'])
             if value.get('required'):
-                self.required.append(key)
+                required.append(key)
 
         entries = []
         for section in sections:
@@ -203,7 +202,7 @@ class RegexpParse:
                     if m:
                         entry[key] = m.group(0)
                         break
-            if self.isvalid(entry):
+            if self.isvalid(entry, required):
                 entries.append(entry)
 
         return entries

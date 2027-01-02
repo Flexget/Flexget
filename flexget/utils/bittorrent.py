@@ -241,6 +241,24 @@ class Torrent:
             ', '.join(f'{key}={self.content.get(key)!r}' for key in ('announce', 'comment')),
         )
 
+    def _decode_filename(self, name: str | bytes) -> str:
+        """Decode a file or directory name which was not valid utf-8."""
+        # These should already be decoded if they were utf-8, if not we can try some other stuff
+        if isinstance(name, str):
+            return name
+        try:
+            return name.decode(self.content.get('encoding', 'cp1252'))
+        except (LookupError, UnicodeError):
+            # Broken beyond anything reasonable
+            fallback = name.decode('utf-8', 'replace').replace('\ufffd', '_')
+            logger.warning(
+                '{!r} in torrent {!r} is wrongly encoded, falling back to `{}`',
+                name,
+                self.content['info']['name'],
+                fallback,
+            )
+            return fallback
+
     def get_filelist(self) -> list[dict[str, str | int]]:
         """Return array containing fileinfo dictionaries (name, length, path)."""
         files = []
@@ -250,33 +268,20 @@ class Torrent:
                 name = self.content['info']['name.utf-8']
             else:
                 name = self.content['info']['name']
-            t = {'name': name, 'size': self.content['info']['length'], 'path': ''}
+            t = {
+                'name': self._decode_filename(name),
+                'size': self.content['info']['length'],
+                'path': '',
+            }
             files.append(t)
         else:
             # multifile torrent
             for item in self.content['info']['files']:
                 path = item['path.utf-8'] if 'path.utf-8' in item else item['path']
+                # Decode each part on its own, only some of them may be something else than utf-8
+                path = [self._decode_filename(part) for part in path]
                 t = {'path': '/'.join(path[:-1]), 'name': path[-1], 'size': item['length']}
                 files.append(t)
-
-        # Decode strings
-        for item in files:
-            for field in ('name', 'path'):
-                # These should already be decoded if they were utf-8, if not we can try some other stuff
-                if not isinstance(item[field], str):
-                    try:
-                        item[field] = item[field].decode(self.content.get('encoding', 'cp1252'))
-                    except UnicodeError:
-                        # Broken beyond anything reasonable
-                        fallback = item[field].decode('utf-8', 'replace').replace('\ufffd', '_')
-                        logger.warning(
-                            '{}={!r} field in torrent {!r} is wrongly encoded, falling back to `{}`',
-                            field,
-                            item[field],
-                            self.content['info']['name'],
-                            fallback,
-                        )
-                        item[field] = fallback
 
         return files
 

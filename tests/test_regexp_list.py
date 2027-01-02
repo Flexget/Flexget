@@ -1,3 +1,10 @@
+from io import StringIO
+
+from flexget.components.managed_lists.lists.regexp_list.db import add_to_list_by_name, create_list
+from flexget.options import get_parser
+from flexget.terminal import capture_console
+
+
 class TestRegexpList:
     config = r"""
         tasks:
@@ -44,3 +51,15 @@ class TestRegexpList:
 
         task = execute_task('regexp_list_match')
         assert len(task.accepted) == 1
+
+    def test_regexp_list_cli_list(self, manager):
+        create_list('test 1')
+        add_to_list_by_name('test 1', 'older')
+        add_to_list_by_name('test 1', 'newer')
+
+        options = get_parser().parse_args(['regexp-list', 'list', 'test 1', '--porcelain'])
+        buffer = StringIO()
+        with capture_console(buffer):
+            manager.handle_cli(options=options)
+        output = buffer.getvalue()
+        assert 0 <= output.find('newer') < output.find('older')

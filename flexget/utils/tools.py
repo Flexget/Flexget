@@ -444,7 +444,7 @@ def parse_episode_identifier(ep_id: str | int, identify_season: bool = False) ->
         if ep_id <= 0:
             error = 'sequence type episode must be higher than 0'
         identified_by = 'sequence'
-    elif re.match(r'(?i)^S\d{1,4}E\d{1,3}$', ep_id):
+    elif re.match(r'(?i)^S\d{1,4}E\d{1,4}$', ep_id):
         identified_by = 'ep'
     elif re.match(r'(?i)^S\d{1,4}$', ep_id) and identify_season:
         identified_by = 'ep'

@@ -1,6 +1,8 @@
 from argparse import Action
 
-from flexget.options import ArgumentParser
+import pytest
+
+from flexget.options import ArgumentParser, get_parser
 
 
 def test_subparser_nested_namespace():
@@ -59,3 +61,26 @@ def test_post_defaults():
     # Custom action should be allowed to set default
     result = p.parse_args(['--custom'])
     assert result.post_set == 'custom'
+
+
+def test_execute_help_lists_inject():
+    help_text = get_parser('execute').format_help()
+    assert (
+        '--inject TITLE [URL ...] inject an entry with TITLE and an optional URL into the tasks. '
+        'after the URL, add `accept` to accept it, `force` to keep plugins from rejecting it'
+        in ' '.join(help_text.split())
+    )
+
+
+def test_help_when_config_is_missing(capsys, monkeypatch):
+    """`flexget --help` must print the help message, not fail to load a config (#4924)."""
+    import flexget
+
+    # main() re-initializes logging, which would remove the pytest log
+    # capture handler set up by conftest; stub it out, it plays no part in
+    # the --help path (HelpAction exits before log.start is reached).
+    monkeypatch.setattr(flexget.log, 'initialize', lambda *args, **kwargs: None)
+    with pytest.raises(SystemExit) as exc_info:
+        flexget.main(['-c', '/nonexistent/flexget-test-config.yml', '--help'])
+    assert exc_info.value.code == 0
+    assert 'usage: flexget' in capsys.readouterr().out

@@ -1,0 +1,138 @@
+interactions:
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/me/shows?ignored=all&limit=200&offset=0
+    response:
+      body:
+        string: '{"data":[{"showid":463,"showname":"Battlestar Galactica (1978)","url":"/Battlestar_Galactica_1978","status":{"id":3,"name":"Ended"},"episodes":24,"ignored":true},{"showid":27584,"showname":"Dark
+          Matter (2024)","url":"","status":{"id":3,"name":"Ended"},"episodes":19,"ignored":false},{"showid":112,"showname":"Firefly","url":"/Firefly","status":{"id":3,"name":"Ended"},"episodes":14,"ignored":false},{"showid":834,"showname":"The
+          Office (US)","url":"/The_Office","status":{"id":3,"name":"Ended"},"episodes":202,"ignored":false},{"showid":10,"showname":"The
+          Simpsons","url":"/The_Simpsons","status":{"id":1,"name":"Running"},"episodes":816,"ignored":false}],"meta":{"limit":200,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6ed3cd23f1e-MIA
+        Cache-Control:
+          - private, no-store
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:14 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3A4R4%2FRkSAIjYRq8bR7lbFE98nj6NSYZ4WeBSG6aTvuO%2FhjFA7CfIut2pCTUIVotjtPLQ1Bt2L%2F%2BwKy83dZ9Vg6J0uSUNLEdRsiVtWbZG7oAcQyB1sSbpvsExaRYdGL79gaYEd%2B%2BI%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+        x-ratelimit-limit:
+          - '10'
+        x-ratelimit-remaining:
+          - '8'
+        x-ratelimit-reset:
+          - '1798558815'
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: null
+      headers:
+        Accept:
+          - application/json
+        Accept-Encoding:
+          - gzip, deflate, br, zstd
+        Authorization:
+          - Bearer myeps_FlexGetTestKey0000000000000
+        Connection:
+          - keep-alive
+        User-Agent:
+          - FlexGet/3.23.1.dev (www.flexget.com)
+      method: GET
+      uri: https://api.myepisodes.com/v1/shows?search=Doctor+Who
+    response:
+      body:
+        string: '{"data":[{"showid":114,"showname":"Doctor Who","url":"/DoctorWho_2005","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":12,"name":"BBC
+          One"},"runtime":50,"airtime":"19:10:00","timezone":"Europe/London","episodes":153,"external":{"tvmaze":210,"tvrage":3332,"thetvdb":78804}},{"showid":29256,"showname":"Doctor
+          Who","url":"","country":null,"status":{"id":15,"name":"To Be Determined"},"classification":{"id":1,"name":"Scripted"},"network":null,"runtime":45,"airtime":"08:00:00","timezone":"Europe/London","episodes":16,"external":{"tvmaze":72724,"tvrage":null,"thetvdb":449991}},{"showid":124,"showname":"Doctor
+          Who (1963)","url":"/shows/id-3331","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":12,"name":"BBC
+          One"},"runtime":25,"airtime":"17:15:00","timezone":"Europe/London","episodes":700,"external":{"tvmaze":766,"tvrage":3331,"thetvdb":76107}},{"showid":25095,"showname":"Doctor
+          Who and the Curse of Fatal Death","url":"","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":12,"name":"BBC
+          One"},"runtime":5,"airtime":"21:00:00","timezone":"Europe/London","episodes":4,"external":{"tvmaze":47484,"tvrage":null,"thetvdb":null}},{"showid":185,"showname":"Doctor
+          Who Confidential","url":"/Doctor_Who_Confidential","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":5,"name":"Documentary"},"network":{"id":49,"name":"BBC
+          Three"},"runtime":60,"airtime":"19:45:00","timezone":"Europe/London","episodes":92,"external":{"tvmaze":8430,"tvrage":3333,"thetvdb":79298}},{"showid":15729,"showname":"Doctor
+          Who Extra","url":"/shows/id-44396","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":5,"name":"Documentary"},"network":{"id":590,"name":"BBC
+          Red Button 1"},"runtime":11,"airtime":"21:00:00","timezone":"Europe/London","episodes":19,"external":{"tvmaze":8433,"tvrage":44396,"thetvdb":null}},{"showid":20109,"showname":"The
+          Doctor Who Gave Up Drugs","url":"/shows/blankshow20109","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":5,"name":"Documentary"},"network":{"id":12,"name":"BBC
+          One"},"runtime":60,"airtime":"21:00:00","timezone":"Europe/London","episodes":4,"external":{"tvmaze":20704,"tvrage":null,"thetvdb":317043}},{"showid":5553,"showname":"Doctor
+          Who Greatest Moments","url":"/shows/id-23637","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":5,"name":"Documentary"},"network":{"id":49,"name":"BBC
+          Three"},"runtime":60,"airtime":"20:00:00","timezone":"Europe/London","episodes":11,"external":{"tvmaze":22961,"tvrage":23637,"thetvdb":110141}},{"showid":25093,"showname":"Doctor
+          Who: Death Comes to Time","url":"","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":2,"name":"Animation"},"network":null,"runtime":45,"airtime":"00:01:00","timezone":"Europe/London","episodes":13,"external":{"tvmaze":46895,"tvrage":null,"thetvdb":429951}},{"showid":20650,"showname":"Doctor
+          Who: Dreamland","url":"/shows/blankshow20650","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":2,"name":"Animation"},"network":null,"runtime":7,"airtime":"21:00:00","timezone":"Europe/London","episodes":6,"external":{"tvmaze":26765,"tvrage":null,"thetvdb":null}},{"showid":25091,"showname":"Doctor
+          Who: Real Time","url":"","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":2,"name":"Animation"},"network":null,"runtime":12,"airtime":"00:01:00","timezone":"Europe/London","episodes":6,"external":{"tvmaze":46893,"tvrage":null,"thetvdb":429962}},{"showid":25094,"showname":"Doctor
+          Who: Scream of the Shalka","url":"","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":2,"name":"Animation"},"network":null,"runtime":15,"airtime":"00:01:00","timezone":"Europe/London","episodes":6,"external":{"tvmaze":8432,"tvrage":null,"thetvdb":352582}},{"showid":25092,"showname":"Doctor
+          Who: Shada","url":"","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":2,"name":"Animation"},"network":null,"runtime":25,"airtime":"00:01:00","timezone":"Europe/London","episodes":6,"external":{"tvmaze":46894,"tvrage":null,"thetvdb":427201}},{"showid":20649,"showname":"Doctor
+          Who: Space and Time","url":"/shows/blankshow20649","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":1,"name":"Scripted"},"network":{"id":12,"name":"BBC
+          One"},"runtime":3,"airtime":"21:00:00","timezone":"Europe/London","episodes":2,"external":{"tvmaze":26769,"tvrage":null,"thetvdb":null}},{"showid":13534,"showname":"Doctor
+          Who: The Doctors Revisited","url":"/shows/id-36954","country":null,"status":{"id":6,"name":"Canceled/Ended"},"classification":{"id":0,"name":null},"network":null,"runtime":60,"airtime":"21:00:00","timezone":"US/Eastern","episodes":10,"external":{"tvmaze":null,"tvrage":36954,"thetvdb":null}},{"showid":24738,"showname":"Doctor
+          Who: The Fan Show","url":"","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":4,"name":"Talk
+          Show"},"network":null,"runtime":20,"airtime":"00:01:00","timezone":"Europe/London","episodes":107,"external":{"tvmaze":9272,"tvrage":null,"thetvdb":300845}},{"showid":30812,"showname":"Doctor
+          Who: Unleashed","url":"","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":5,"name":"Documentary"},"network":null,"runtime":45,"airtime":"06:00:00","timezone":"Europe/London","episodes":17,"external":{"tvmaze":71543,"tvrage":null,"thetvdb":440213}},{"showid":1419,"showname":"Totally
+          Doctor Who","url":"/shows/id-10473","country":null,"status":{"id":3,"name":"Ended"},"classification":{"id":5,"name":"Documentary"},"network":{"id":12,"name":"BBC
+          One"},"runtime":60,"airtime":"17:00:00","timezone":"Europe/London","episodes":25,"external":{"tvmaze":33087,"tvrage":10473,"thetvdb":80160}}],"meta":{"limit":1000,"offset":0,"has_more":false}}'
+      headers:
+        CF-RAY:
+          - a719e6f06d07f7aa-MIA
+        Cache-Control:
+          - public, max-age=300
+        Connection:
+          - keep-alive
+        Content-Encoding:
+          - zstd
+        Content-Type:
+          - application/json; charset=utf-8
+        Date:
+          - Tue, 29 Dec 2026 15:40:14 GMT
+        Nel:
+          - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+        Report-To:
+          - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AOX9ActhnHaVsR1aTNvVJ2mR1vzN%2FDQP%2BwUXsHX0AAK6%2BEtiRxW%2FZ27ibaLvq6DTFu17RfY%2BpmJWOrvcgsKoTYW0pYcsYL3ubruMXc9OoXmFIHhPsfiGnM9Jxjt9yyON%2BIHUDrI8%3D"}]}'
+        Server:
+          - cloudflare
+        Transfer-Encoding:
+          - chunked
+        alt-svc:
+          - h3=":443"; ma=86400
+        cf-cache-status:
+          - DYNAMIC
+        x-content-type-options:
+          - nosniff
+        x-powered-by:
+          - PHP/8.3.38
+      status:
+        code: 200
+        message: OK
+version: 1

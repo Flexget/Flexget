@@ -49,6 +49,7 @@ Example:\
 
 Note that the changelog can always be updated manually, but sticking to this structure allows for easier generation.
 
-# Wiki
+# User guide
 
-Updating the wiki is also a valuable way to contribute. The wiki can be found at <http://flexget.com>
+Updating the user guide at <https://flexget.com> is also a valuable way to contribute. To suggest changes, submit a pull request
+to the [Flexget/wiki](https://github.com/Flexget/wiki) repository.
