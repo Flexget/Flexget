@@ -22,6 +22,7 @@ try:
         SFTPHandle,
         SFTPServer,
         SFTPServerInterface,
+        SSHException,
         Transport,
     )
     from paramiko.common import AUTH_FAILED, AUTH_SUCCESSFUL, OPEN_SUCCEEDED
@@ -79,7 +80,8 @@ else:
 
         def __run_server(self):
             logger.debug('Starting sftp server 127.0.0.1:40022 with root fs at %s', self.__root)
-            with contextlib.suppress(ConnectionAbortedError):
+            # `accept` fails with an `OSError` if the server is stopped before a client has connected
+            with contextlib.suppress(OSError):
                 conn, _addr = self.__server_socket.accept()
 
                 host_key = RSAKey.from_private_key_file('test_sftp_server.key')
@@ -91,7 +93,7 @@ else:
                     username=self.__username, password=self.__password, key_only=self.__key_only
                 )
                 # These exceptions are expected when the client finishes its work and closes the connection. We can treat this as a normal shutdown.
-                with contextlib.suppress(ConnectionResetError, EOFError):
+                with contextlib.suppress(ConnectionResetError, EOFError, SSHException):
                     transport.start_server(server=server)
 
                 # TODO: Things break if we don't assign this to something?
@@ -216,7 +218,7 @@ else:
         def get_allowed_auths(self, username: str) -> str:
             if self.__key_only:
                 return 'publickey'
-            return 'password, publickey'
+            return 'password,publickey'
 
     class TestSFTPHandle(SFTPHandle):
         __test__ = False
@@ -302,7 +304,7 @@ else:
             try:
                 out = []
                 for filepath in canonicalized_path.iterdir():
-                    attr = SFTPAttributes.from_stat((canonicalized_path / filepath).stat())
+                    attr = SFTPAttributes.from_stat(filepath.lstat())
                     attr.filename = str(filepath.name)
                     out.append(attr)
             except OSError as e:

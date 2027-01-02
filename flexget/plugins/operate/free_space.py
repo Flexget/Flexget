@@ -5,7 +5,6 @@ from pathlib import Path
 from loguru import logger
 
 from flexget import plugin
-from flexget.components.ftp.sftp_client import HOST_KEY_TYPES
 from flexget.config_schema import parse_size
 from flexget.event import event
 
@@ -13,6 +12,12 @@ logger = logger.bind(name='free_space')
 
 ABORT_BELOW = 'below'
 ABORT_ABOVE = 'above'
+
+# Supported host key types, and the names of their `paramiko` classes
+HOST_KEY_TYPES = {
+    'ssh-rsa': 'RSAKey',
+    'ssh-ed25519': 'Ed25519Key',
+}
 
 
 def get_free_space(config, task):
