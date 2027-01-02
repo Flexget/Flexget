@@ -95,7 +95,7 @@ class MovieParser(TitleParser):
                 self.proper_count += 1
                 cut = True
             # update cut position
-            if cut and parts.index(part) < cut_part:
+            if cut and part_pos < cut_part:
                 cut_part = part_pos
 
         if cut_part != 256:

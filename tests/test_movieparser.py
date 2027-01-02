@@ -89,6 +89,7 @@ class TestParser:
         [
             ('Foobar IMAX 2009 1080p', 'Foobar'),
             ('Fooimax 2018 1080p', 'Fooimax'),
+            ('Extended Title 2009 Foo Extended', 'Extended Title'),
         ],
     )
     def test_internal_name_cut(self, data, name):
