@@ -495,7 +495,7 @@ class SeriesParser(TitleParser):
         ressu: Added matching for 0101, 0102... It will fail on season 11 though
         """
         # Anime is left out on purpose, `105` is episode 105 there, not S01E05
-        if self.identified_by != 'ep' or self.season_pack:
+        if self.identified_by != 'ep' or self.valid:
             return False
         logger.trace('ep identifier expected. Attempting SEE format parsing.')
         # remove obvious date format from this desperate try

@@ -922,3 +922,10 @@ class TestInternalSeriesParser:
         )
         parser.parse('Show at2011x10x25')
         assert parser.id == datetime(2011, 10, 25)
+
+    @pytest.mark.parametrize('identified_by', ['ep', 'auto'])
+    def test_prefer_specials_with_number(self, identified_by):
+        """Number in the title must not override already found episode as SEE format (S05E10)."""
+        parser = SeriesParser(name='Show', identified_by=identified_by, prefer_specials=True)
+        parser.parse('Show S01E02 Special Area 510')
+        assert parser.id_type == 'special'
