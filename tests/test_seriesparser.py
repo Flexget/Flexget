@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import pytest
 
 from flexget.components.parsing.parsers.parser_guessit import ParserGuessit
@@ -903,3 +905,20 @@ class TestInternalSeriesParser:
         with pytest.raises(ParseWarning, match='cannot find any series numbering') as exc_info:
             parser.parse('Show foo')
         assert 'cannot find' in repr(exc_info.value)
+
+    def test_ep_regexp_unmatched_group(self):
+        """Match without an episode is skipped in favor of the other regexps."""
+        parser = SeriesParser(name='Show', ep_regexps=[r'foo(\d)(?:bar(\d))?'])
+        parser.parse('Show foo1 S02E03')
+        assert parser.id == (2, 3)
+
+    def test_date_regexp_unmatched_group(self):
+        parser = SeriesParser(
+            name='Show',
+            identified_by='date',
+            date_regexps=[r'on(\d{4})x(\d\d)x(\d\d)|at(\d{4})x(\d\d)x(\d\d)'],
+            date_yearfirst=True,
+            date_dayfirst=False,
+        )
+        parser.parse('Show at2011x10x25')
+        assert parser.id == datetime(2011, 10, 25)

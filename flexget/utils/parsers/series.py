@@ -607,7 +607,7 @@ class SeriesParser(TitleParser):
                         for y in yearfirst_opts
                     )
                     for kwargs in kwargs_list:
-                        possdate = parsedate(' '.join(match.groups()), **kwargs)
+                        possdate = parsedate(' '.join(g for g in match.groups() if g), **kwargs)
                         # Don't accept dates farther than a day in the future
                         if possdate > datetime.now() + timedelta(days=1):
                             continue
@@ -654,6 +654,9 @@ class SeriesParser(TitleParser):
                 else:
                     # Return False if we are not allowing seasonless matches and one is found
                     return False
+                if season is None or episode is None:
+                    # Optional groups of a custom regexp did not participate in the match
+                    continue
                 # Convert season and episode to integers
                 try:
                     season = int(season)
