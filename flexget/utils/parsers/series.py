@@ -142,7 +142,6 @@ class SeriesParser(TitleParser):
     ])
     unwanted_sequence_regexps = ReList([r'seasons?\s?\d{1,2}'])
     id_regexps = ReList([])
-    clean_regexps = ReList([r'\[.*?\]', r'\(.*?\)'])
     # ignore prefix regexps must be passive groups with 0 or 1 occurrences  eg. (?:prefix)?
     ignore_prefixes = default_ignore_prefixes
 
@@ -217,7 +216,6 @@ class SeriesParser(TitleParser):
         self.date_dayfirst = date_dayfirst
         self.date_yearfirst = date_yearfirst
 
-        self.field = None
         self._reset()
 
     def _reset(self):
@@ -278,14 +276,10 @@ class SeriesParser(TitleParser):
             return name
         return None
 
-    def parse(self, data=None, field=None, quality=None):
+    def parse(self, data):
         # Clear the output variables before parsing
         self._reset()
-        self.field = field
-        if quality:
-            self.quality = quality
-        if data:
-            self.data = data
+        self.data = data
         if not self.data:
             raise ParseWarning(self, 'No data supplied to parse.')
         if not self.name:
@@ -362,9 +356,7 @@ class SeriesParser(TitleParser):
             # Remove quality string from data
             logger.trace('quality detected, using remaining data `{}`', quality.clean_text)
             data_stripped = quality.clean_text
-        # Don't override passed in quality
-        if not self.quality:
-            self.quality = quality
+        self.quality = quality
 
         # Remove unwanted words from data for ep / id parsing
         data_stripped = self.remove_words(data_stripped, self.remove, not_in_word=True)
@@ -693,21 +685,18 @@ class SeriesParser(TitleParser):
         return False
 
     def parse_season_packs(self, data):
-        """Parse data for season packs. Return True if the data contains a hit."""
+        """Parse data for season packs.
+
+        If found, returns a dict with keys for season and the regexp match object, otherwise returns None.
+        """
         for season_pack_re in self.season_pack_regexps:
             match = re.search(season_pack_re, data)
             if match:
                 logger.trace(
                     'season pack regexp {} match {}', season_pack_re.pattern, match.groups()
                 )
-                matches = match.groups()
-                if len(matches) == 1:
-                    # Single season full pack, no parts etc
-                    season = int(matches[0])
-                    return {'season': season, 'match': match}
-                if len(matches) == 2:
-                    # TODO: support other formats of season packs: 1xall, s01-PART1, etc.
-                    pass
+                # TODO: support other formats of season packs: s01-PART1, etc.
+                return {'season': int(match.group(1)), 'match': match}
         return None
 
     def roman_to_int(self, roman):
@@ -729,8 +718,6 @@ class SeriesParser(TitleParser):
         return result
 
     def __str__(self):
-        # for some fucking reason it's impossible to print self.field here, if someone figures out why please
-        # tell me!
         valid = 'INVALID'
         if self.valid:
             valid = 'OK'

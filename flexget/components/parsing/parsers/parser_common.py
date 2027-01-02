@@ -24,7 +24,7 @@ def clean_value(name: str) -> str:
     if name.find(' ') == -1:
         name = name.replace('-', ' ')
 
-    # MovieParser.strip_spaces
+    # Remove duplicate spaces
     return ' '.join(name.split())
 
 
