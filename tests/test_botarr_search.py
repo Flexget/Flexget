@@ -1,7 +1,9 @@
 from unittest import mock
 
 import pytest
-from requests import RequestException
+from requests import RequestException, Response
+
+from flexget.task import TaskAbort
 
 
 class TestBotarrSearch:
@@ -59,12 +61,20 @@ class TestBotarrSearch:
         mock_resp.json.return_value = {
             'results': [
                 {
-                    'filename': 'Breaking Bad S01E01.mkv',
+                    'url': {
+                        'network': 'Rizon',
+                        'channel': '#channel1',
+                        'bot': 'Bot1',
+                        'slot': 100,
+                    },
+                    'file_name': 'Breaking Bad S01E01.mkv',
+                    'file_size': 1024,
+                    'size_str': '1K',
                     'server': 'Rizon',
                     'channel': '#channel1',
                     'bot': 'Bot1',
                     'pack_number': 100,
-                    'size': 1024,
+                    'downloads': 5,
                 },
                 {
                     'filename': 'Breaking Bad S01E02.mkv',
@@ -95,6 +105,7 @@ class TestBotarrSearch:
         assert entry['botarr_bot'] == 'Bot1'
         assert entry['botarr_slot'] == 100
         assert entry['botarr_size'] == 1024
+        assert entry['content_size'] == 1024
 
         mock_get.assert_called_once()
         args, kwargs = mock_get.call_args
@@ -163,9 +174,16 @@ class TestBotarrSearch:
         assert len(task.entries) == 0
         mock_get.assert_not_called()
 
-    @mock.patch('flexget.utils.requests.Session.get')
-    def test_botarr_search_http_error(self, mock_get, execute_task):
-        mock_get.side_effect = RequestException('Connection timeout')
-        task = execute_task('test_search_http_error')
-        # Should catch error and return [] gracefully
-        assert len(task.entries) == 0
+    @mock.patch('requests.Session.request', side_effect=RequestException('Connection timeout'))
+    def test_botarr_search_http_error(self, mock_request, execute_task):
+        with pytest.raises(TaskAbort, match='Failed to query Botarr search API'):
+            execute_task('test_search_http_error')
+
+    @mock.patch('requests.Session.request')
+    def test_botarr_search_invalid_json(self, mock_request, execute_task):
+        response = Response()
+        response.status_code = 200
+        response._content = b'<html>login</html>'
+        mock_request.return_value = response
+        with pytest.raises(TaskAbort, match='Failed to query Botarr search API'):
+            execute_task('test_search_http_error')

@@ -1,342 +1,182 @@
-import itertools
+import json
 from unittest import mock
 
-from requests import RequestException
+import pytest
+from requests import RequestException, Response
 
-from flexget.plugins.output.botarr import Botarr
+URL = 'http://localhost:3001/api'
+DOWNLOAD = ('POST', f'{URL}/download')
+RESUME = ('POST', f'{URL}/transfers/t1/resume')
+POLL = ('GET', f'{URL}/transfers/t1')
+
+
+def response(data, status=200):
+    resp = Response()
+    resp.status_code = status
+    resp._content = data if isinstance(data, bytes) else json.dumps(data).encode()
+    return resp
+
+
+def transfer(status, **kwargs):
+    """Return a transfer as serialized by Botarr."""
+    return response({
+        'id': 't1',
+        'url': {'network': 'Rizon', 'channel': '#channel', 'bot': 'Bot', 'slot': 1},
+        'status': status,
+        'file_name': 'Test.mkv',
+        'size': 12345,
+        'progress': 50.0,
+        'error': None,
+        'priority': 'high',
+        **kwargs,
+    })
 
 
 class TestBotarr:
     config = """
         templates:
           global:
-            disable: [retry_failed, urlrewriting]
-        tasks:
-          test_botarr_success:
-            mock:
-              - {title: 'TestFile.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
             accept_all: yes
+            disable: [retry_failed]
+            mock:
+              - {title: 'Test.mkv', url: 'irc://Rizon/#channel/Bot/1'}
+        tasks:
+          submit:
             botarr:
               url: http://localhost:3001
               priority: high
-
-          test_botarr_empty:
-            mock:
-              - {title: 'Empty.mkv', url: 'irc://Rizon'}
+          poll:
             botarr:
               url: http://localhost:3001
-
-          test_botarr_no_url:
-            mock:
-              - {title: 'NoUrl.mkv'}
+              poll_for_result: yes
+              poll_timeout: 60
+          invalid_url:
+            template: no_global
             accept_all: yes
-            set:
-              url: ''
-            botarr:
-              url: http://localhost:3001
-
-          test_botarr_invalid_url:
+            disable: [retry_failed]
             mock:
               - {title: 'Invalid.mkv', url: 'http://example.com/file'}
-            accept_all: yes
             botarr:
               url: http://localhost:3001
-
-          test_botarr_learn:
-            mock:
-              - {title: 'Learn.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-
-          test_botarr_test_mode:
-            mock:
-              - {title: 'TestMode.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-
-          test_botarr_duplicate:
-            mock:
-              - {title: 'Dup.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-
-          test_botarr_http_error:
-            mock:
-              - {title: 'Error.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-
-          test_botarr_connection_error:
-            mock:
-              - {title: 'ConnError.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-
-          test_botarr_no_transfer_id:
-            mock:
-              - {title: 'NoId.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-
-          test_botarr_poll_completed:
-            mock:
-              - {title: 'PollComp.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-              poll_for_result: yes
-              poll_interval: 5
-              poll_timeout: 60
-
-          test_botarr_poll_failed:
-            mock:
-              - {title: 'PollFail.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-              poll_for_result: yes
-              poll_interval: 5
-              poll_timeout: 60
-
-          test_botarr_poll_timeout:
-            mock:
-              - {title: 'PollTimeout.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-              poll_for_result: yes
-              poll_interval: 5
-              poll_timeout: 60
-
-          test_botarr_poll_404:
-            mock:
-              - {title: 'Poll404.mkv', url: 'irc://Rizon/#channel/Bot/#1'}
-            accept_all: yes
-            botarr:
-              url: http://localhost:3001
-              poll_for_result: yes
-              poll_interval: 5
-              poll_timeout: 60
     """
 
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_submit(self, mock_post, execute_task):
-        mock_response = mock.Mock()
-        mock_response.json.return_value = {'transfer_id': 'test-uuid-1234'}
-        mock_response.raise_for_status.return_value = None
-        mock_post.return_value = mock_response
+    @pytest.fixture
+    def botarr(self, no_requests):
+        """Fake Botarr API, maps requests to responses. Requests made are in `calls`."""
 
-        task = execute_task('test_botarr_success')
-        assert len(task.accepted) == 1
-        entry = task.accepted[0]
+        class Api(dict):
+            pass
 
-        mock_post.assert_called_once()
-        args, kwargs = mock_post.call_args
-        assert args[0] == 'http://localhost:3001/api/download'
-        assert kwargs['json']['url'] == 'irc://Rizon/#channel/Bot/#1'
-        assert kwargs['json']['priority'] == 'high'
-        assert kwargs['json']['filename'] == 'TestFile.mkv'
-        assert entry.get('botarr_transfer_id') == 'test-uuid-1234'
-        assert not entry.failed
+        api = Api({
+            DOWNLOAD: response({'transfer_id': 't1', 'status': 'paused'}),
+            RESUME: response({'status': 'resumed', 'transfer_id': 't1'}),
+        })
+        api.calls = []
 
-    def test_botarr_no_url(self, execute_task):
-        task = execute_task('test_botarr_no_url')
-        assert len(task.all_entries) == 1
-        assert task.all_entries[0].failed
+        def request(session, method, url, **kwargs):
+            key = (method.upper(), url)
+            api.calls.append((key, kwargs.get('json')))
+            result = api[key]
+            if isinstance(result, list):
+                result = result.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
 
-    def test_botarr_empty(self, execute_task):
-        task = execute_task('test_botarr_empty')
-        assert len(task.accepted) == 0
+        with mock.patch('requests.Session.request', request):
+            yield api
 
-    def test_botarr_invalid_url(self, execute_task):
-        task = execute_task('test_botarr_invalid_url')
-        assert len(task.all_entries) == 1
-        assert task.all_entries[0].failed
+    @pytest.fixture
+    def clock(self):
+        """Make polling sleeps instant."""
+        with mock.patch('flexget.plugins.output.botarr.time') as clock:
+            clock.time.return_value = 0
 
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_learn(self, mock_post, execute_task):
-        execute_task('test_botarr_learn', options={'learn': True})
-        mock_post.assert_not_called()
+            def sleep(seconds):
+                clock.time.return_value += seconds
 
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_learn_manual(self, mock_post, execute_task):
-        task = execute_task('test_botarr_success')
-        mock_post.reset_mock()
-        task.options.learn = True
-        Botarr().on_task_output(
-            task, {'url': 'http://localhost:3001', 'priority': 'normal', 'poll_for_result': False}
-        )
-        mock_post.assert_not_called()
+            clock.sleep.side_effect = sleep
+            yield clock
 
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_test_mode(self, mock_post, execute_task):
-        task = execute_task('test_botarr_test_mode', options={'test': True})
-        assert len(task.accepted) == 1
-        assert not task.accepted[0].failed
-        mock_post.assert_not_called()
+    def test_submit_starts_download(self, botarr, execute_task):
+        task = execute_task('submit')
+        assert task.accepted[0]['botarr_transfer_id'] == 't1'
+        assert botarr.calls == [
+            (
+                DOWNLOAD,
+                {'url': 'irc://Rizon/#channel/Bot/1', 'priority': 'high', 'filename': 'Test.mkv'},
+            ),
+            (RESUME, None),
+        ]
 
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_duplicate(self, mock_post, execute_task):
-        mock_response = mock.Mock()
-        mock_response.raise_for_status.side_effect = RequestException(
-            response=mock.Mock(
-                json=lambda: {'error': 'Duplicate release detected'},
-                text='Duplicate release detected',
-            )
-        )
-        mock_post.return_value = mock_response
+    def test_not_paused_is_not_resumed(self, botarr, execute_task):
+        botarr[DOWNLOAD] = response({'transfer_id': 't1', 'status': 'pending'})
+        assert execute_task('submit').accepted
+        assert len(botarr.calls) == 1
 
-        task = execute_task('test_botarr_duplicate')
-        assert len(task.accepted) == 1
-        # Duplicate shouldn't fail the entry, just logs info
-        assert not task.accepted[0].failed
+    def test_resume_failure(self, botarr, execute_task):
+        botarr[RESUME] = response({'error': 'Cannot resume transfer'}, 400)
+        assert execute_task('submit').failed
 
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_http_error(self, mock_post, execute_task):
-        mock_response = mock.Mock()
-        mock_response.raise_for_status.side_effect = RequestException(
-            response=mock.Mock(
-                json=mock.Mock(side_effect=ValueError('Invalid JSON')), text='Some other error'
-            )
-        )
-        mock_post.return_value = mock_response
+    @pytest.mark.parametrize('option', ['test', 'learn'])
+    def test_no_requests(self, botarr, execute_task, option):
+        assert execute_task('submit', options={option: True}).accepted
+        assert not botarr.calls
 
-        task = execute_task('test_botarr_http_error')
-        assert len(task.all_entries) == 1
-        assert task.all_entries[0].failed
+    def test_invalid_url(self, botarr, execute_task):
+        assert execute_task('invalid_url').failed
+        assert not botarr.calls
 
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_connection_error(self, mock_post, execute_task):
-        mock_post.side_effect = RequestException('Connection timeout')
-        task = execute_task('test_botarr_connection_error')
-        assert len(task.all_entries) == 1
-        assert task.all_entries[0].failed
+    @pytest.mark.parametrize(
+        'error',
+        [
+            'Duplicate release: already active as Test.mkv',
+            'Transfer already exists in history',
+            'Transfer is already active',
+        ],
+    )
+    def test_duplicate(self, botarr, execute_task, error):
+        botarr[DOWNLOAD] = response({'error': error}, 400)
+        task = execute_task('submit')
+        assert task.accepted
+        assert not task.failed
 
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_no_transfer_id(self, mock_post, execute_task):
-        mock_response = mock.Mock()
-        mock_response.json.return_value = {}  # No transfer_id
-        mock_response.raise_for_status.return_value = None
-        mock_post.return_value = mock_response
+    @pytest.mark.parametrize(
+        'result',
+        [
+            response({'error': 'Invalid URL'}, 400),
+            response(b'Bad gateway', 502),
+            response(b'<html>login</html>'),
+            RequestException('Connection refused'),
+        ],
+    )
+    def test_submit_error(self, botarr, execute_task, result):
+        botarr[DOWNLOAD] = result
+        assert execute_task('submit').failed
 
-        task = execute_task('test_botarr_no_transfer_id')
-        assert len(task.accepted) == 1
-        assert not task.accepted[0].failed
-        assert 'botarr_transfer_id' not in task.accepted[0]
+    def test_poll_completed(self, botarr, clock, execute_task):
+        botarr[POLL] = [
+            RequestException('temporary'),
+            response(b'', 500),
+            transfer('downloading'),
+            transfer('completed'),
+        ]
+        entry = execute_task('poll').accepted[0]
+        assert entry['botarr_status'] == 'completed'
+        assert entry['botarr_filename'] == 'Test.mkv'
+        assert entry['botarr_size'] == 12345
 
-    @mock.patch('flexget.utils.requests.Session.get')
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_poll_completed(self, mock_post, mock_get, execute_task):
-        mock_post_resp = mock.Mock()
-        mock_post_resp.json.return_value = {'transfer_id': 'poll-1'}
-        mock_post_resp.raise_for_status.return_value = None
-        mock_post.return_value = mock_post_resp
+    @pytest.mark.parametrize('status', ['failed', 'cancelled'])
+    def test_poll_failed(self, botarr, clock, execute_task, status):
+        botarr[POLL] = transfer(status)
+        assert execute_task('poll').failed[0]['botarr_status'] == status
 
-        mock_get_resp = mock.Mock()
-        mock_get_resp.status_code = 200
-        mock_get_resp.json.return_value = {
-            'transfer': {'status': 'completed', 'filename': 'PollComp.mkv', 'size': 12345}
-        }
-        mock_get.return_value = mock_get_resp
+    def test_poll_not_found(self, botarr, clock, execute_task):
+        botarr[POLL] = response({'error': 'Transfer not found'}, 404)
+        assert execute_task('poll').failed
+        clock.sleep.assert_not_called()
 
-        task = execute_task('test_botarr_poll_completed')
-        assert len(task.accepted) == 1
-        entry = task.accepted[0]
-        assert entry.get('botarr_status') == 'completed'
-        assert entry.get('botarr_filename') == 'PollComp.mkv'
-        assert entry.get('botarr_size') == 12345
-        assert not entry.failed
-
-    @mock.patch('flexget.utils.requests.Session.get')
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_poll_failed(self, mock_post, mock_get, execute_task):
-        mock_post_resp = mock.Mock()
-        mock_post_resp.json.return_value = {'transfer_id': 'poll-2'}
-        mock_post_resp.raise_for_status.return_value = None
-        mock_post.return_value = mock_post_resp
-
-        mock_get_resp = mock.Mock()
-        mock_get_resp.status_code = 200
-        mock_get_resp.json.return_value = {
-            'transfer': {'status': 'failed', 'error': 'CRC mismatch'}
-        }
-        mock_get.return_value = mock_get_resp
-
-        task = execute_task('test_botarr_poll_failed')
-        assert len(task.all_entries) == 1
-        entry = task.all_entries[0]
-        assert entry.get('botarr_status') == 'failed'
-        assert entry.failed
-
-    @mock.patch('time.sleep')
-    @mock.patch('flexget.utils.requests.Session.get')
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_poll_timeout(self, mock_post, mock_get, mock_sleep, execute_task):
-        mock_post_resp = mock.Mock()
-        mock_post_resp.json.return_value = {'transfer_id': 'poll-3'}
-        mock_post_resp.raise_for_status.return_value = None
-        mock_post.return_value = mock_post_resp
-
-        mock_get_resp = mock.Mock()
-        mock_get_resp.status_code = 200
-        mock_get_resp.json.return_value = {'transfer': {'status': 'downloading', 'progress': 50.0}}
-        mock_get.return_value = mock_get_resp
-
-        # Mock time.time to simulate timeout immediately
-        with mock.patch('time.time', side_effect=itertools.count(0, 30)):
-            task = execute_task('test_botarr_poll_timeout')
-
-        assert len(task.accepted) == 1
-        assert not task.accepted[0].failed
-
-    @mock.patch('flexget.utils.requests.Session.get')
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_poll_404(self, mock_post, mock_get, execute_task):
-        mock_post_resp = mock.Mock()
-        mock_post_resp.json.return_value = {'transfer_id': 'poll-4'}
-        mock_post_resp.raise_for_status.return_value = None
-        mock_post.return_value = mock_post_resp
-
-        mock_get_resp = mock.Mock()
-        mock_get_resp.status_code = 404
-        mock_get.return_value = mock_get_resp
-
-        task = execute_task('test_botarr_poll_404')
-        assert len(task.all_entries) == 1
-        assert task.all_entries[0].failed
-
-    @mock.patch('time.sleep')
-    @mock.patch('flexget.utils.requests.Session.get')
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_poll_500(self, mock_post, mock_get, mock_sleep, execute_task):
-        mock_post_resp = mock.Mock()
-        mock_post_resp.json.return_value = {'transfer_id': 'poll-500'}
-        mock_post_resp.raise_for_status.return_value = None
-        mock_post.return_value = mock_post_resp
-
-        mock_get_resp = mock.Mock()
-        mock_get_resp.status_code = 500
-        mock_get.return_value = mock_get_resp
-
-        with mock.patch('time.time', side_effect=itertools.count(0, 30)):
-            execute_task('test_botarr_poll_404')
-
-    @mock.patch('time.sleep')
-    @mock.patch('flexget.utils.requests.Session.get')
-    @mock.patch('flexget.utils.requests.Session.post')
-    def test_botarr_poll_exception(self, mock_post, mock_get, mock_sleep, execute_task):
-        mock_post_resp = mock.Mock()
-        mock_post_resp.json.return_value = {'transfer_id': 'poll-exc'}
-        mock_post_resp.raise_for_status.return_value = None
-        mock_post.return_value = mock_post_resp
-
-        mock_get.side_effect = RequestException('Poll error')
-
-        with mock.patch('time.time', side_effect=itertools.count(0, 30)):
-            execute_task('test_botarr_poll_404')
+    def test_poll_timeout(self, botarr, clock, execute_task):
+        botarr[POLL] = transfer('downloading')
+        assert execute_task('poll').accepted
+        assert clock.sleep.call_count == 4

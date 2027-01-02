@@ -23,6 +23,8 @@ class BotarrSearch:
     - ``botarr_slot`` -- XDCC pack slot number
     - ``botarr_size`` -- file size in bytes
     - ``botarr_size_str`` -- human-readable file size string
+    - ``botarr_gets`` -- number of times the pack has been downloaded
+    - ``content_size`` -- file size in bytes (only present when known)
 
     Example (standalone input)::
 
@@ -71,13 +73,11 @@ class BotarrSearch:
 
         try:
             logger.debug('Querying Botarr search API: {}', params)
-            response = task.requests.get(search_url, params=params)
-            response.raise_for_status()
+            # Botarr itself waits up to 30 seconds for the providers
+            data = task.requests.get(search_url, params=params, timeout=60).json()
         except RequestException as e:
-            logger.error('Failed to query Botarr search API: {}', e)
-            return []
+            raise plugin.PluginError(f'Failed to query Botarr search API: {e}')
 
-        data = response.json()
         results = data.get('results', [])
 
         max_res = config.get('max_results', 20)
@@ -103,7 +103,10 @@ class BotarrSearch:
             entry['botarr_channel'] = channel
             entry['botarr_bot'] = bot
             entry['botarr_slot'] = slot
-            entry['botarr_size'] = res.get('file_size') or res.get('size')
+            size = res.get('file_size') or res.get('size')
+            entry['botarr_size'] = size
+            if size:
+                entry['content_size'] = size
             entry['botarr_size_str'] = res.get('size_str')
             entry['botarr_gets'] = res.get('downloads')
 

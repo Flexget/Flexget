@@ -53,6 +53,23 @@ class Botarr:
         'additionalProperties': False,
     }
 
+    # Errors Botarr responds with when it already has the release
+    DUPLICATE_ERRORS = (
+        'Duplicate release',
+        'Transfer already exists',
+        'Transfer is already active',
+    )
+
+    @staticmethod
+    def _error_message(error):
+        """Return the error reported by Botarr, or the request error when there is none."""
+        if error.response is None:
+            return str(error)
+        try:
+            return error.response.json()['error']
+        except (ValueError, KeyError, TypeError):
+            return error.response.text or str(error)
+
     def on_task_output(self, task, config):
         """Submit accepted entries to Botarr."""
         if not task.accepted:
@@ -88,28 +105,15 @@ class Botarr:
 
             try:
                 logger.debug('Submitting to Botarr: {}', download_url)
-                response = task.requests.post(download_url, json=payload)
-                response.raise_for_status()
+                result = task.requests.post(download_url, json=payload).json()
             except RequestException as e:
-                if getattr(e, 'response', None) is not None:
-                    try:
-                        error_msg = e.response.json().get('error', e.response.text)
-                    except Exception:
-                        error_msg = e.response.text
-
-                    if 'Duplicate release' in error_msg or 'Transfer already exists' in error_msg:
-                        logger.info('Botarr already has `{}`: {}', entry['title'], error_msg)
-                    else:
-                        logger.error(
-                            'Botarr rejected submission for `{}`: {}', entry['title'], error_msg
-                        )
-                        entry.fail(f'Botarr rejected submission: {error_msg}')
+                error_msg = self._error_message(e)
+                if any(msg in error_msg for msg in self.DUPLICATE_ERRORS):
+                    logger.info('Botarr already has `{}`: {}', entry['title'], error_msg)
                 else:
-                    logger.error('Failed to connect to Botarr at `{}`: {}', base_url, e)
-                    entry.fail(f'Failed to connect to Botarr: {e}')
+                    entry.fail(f'Botarr submission failed: {error_msg}')
                 continue
 
-            result = response.json()
             transfer_id = result.get('transfer_id')
 
             if not transfer_id:
@@ -119,6 +123,18 @@ class Botarr:
                 continue
 
             entry['botarr_transfer_id'] = transfer_id
+
+            # Botarr creates transfers submitted through the API as paused
+            if result.get('status') == 'paused':
+                try:
+                    task.requests.post(f'{base_url}/api/transfers/{transfer_id}/resume')
+                except RequestException as e:
+                    entry.fail(
+                        f'Botarr transfer {transfer_id} was added but could not be started, '
+                        f'resume it in Botarr: {self._error_message(e)}'
+                    )
+                    continue
+
             logger.info(
                 'Successfully submitted `{}` to Botarr (Transfer ID: {})',
                 entry['title'],
@@ -144,38 +160,31 @@ class Botarr:
         start_time = time.time()
         while time.time() - start_time < timeout:
             try:
-                response = task.requests.get(poll_url)
-                if response.status_code == 200:
-                    data = response.json()
-                    transfer = data.get('transfer', {})
-                    status = transfer.get('status')
-
-                    if status == 'completed':
-                        entry['botarr_status'] = status
-                        entry['botarr_filename'] = transfer.get('filename')
-                        entry['botarr_size'] = transfer.get('size')
-                        logger.info('Botarr download completed: {}', transfer.get('filename'))
-                        return
-                    if status in ('failed', 'cancelled'):
-                        error_msg = transfer.get('error') or status
-                        entry['botarr_status'] = status
-                        logger.error('Botarr download {}: {}', status, error_msg)
-                        entry.fail(f'Botarr download {status}: {error_msg}')
-                        return
-
-                    logger.verbose(
-                        'Botarr transfer status: {} (progress: {:.1f}%)',
-                        status,
-                        transfer.get('progress', 0.0),
-                    )
-                elif response.status_code == 404:
-                    logger.warning('Botarr transfer {} not found during polling', transfer_id)
+                transfer = task.requests.get(poll_url).json()
+            except RequestException as e:
+                if e.response is not None and e.response.status_code == 404:
                     entry.fail('Transfer not found in Botarr during polling')
                     return
-                else:
-                    logger.debug('Botarr poll returned unexpected status {}', response.status_code)
-            except RequestException as e:
                 logger.debug('Botarr poll request failed: {}', e)
+            else:
+                status = transfer.get('status')
+
+                if status == 'completed':
+                    entry['botarr_status'] = status
+                    entry['botarr_filename'] = transfer.get('file_name')
+                    entry['botarr_size'] = transfer.get('size')
+                    logger.info('Botarr download completed: {}', transfer.get('file_name'))
+                    return
+                if status in ('failed', 'cancelled'):
+                    entry['botarr_status'] = status
+                    entry.fail(f'Botarr download {status}: {transfer.get("error") or status}')
+                    return
+
+                logger.verbose(
+                    'Botarr transfer status: {} (progress: {:.1f}%)',
+                    status,
+                    transfer.get('progress', 0.0),
+                )
 
             time.sleep(interval)
 

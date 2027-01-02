@@ -1,128 +1,129 @@
+import json
 from unittest import mock
 
 import pytest
-from requests import RequestException
+from requests import RequestException, Response
+
+from flexget.plugins.input.botarr_history import BotarrHistory
+from flexget.task import TaskAbort
+from flexget.utils.simple_persistence import SimplePersistence
+
+
+def transfer(id_, status='Completed', **kwargs):
+    """Return a history item as serialized by Botarr."""
+    return {
+        'id': id_,
+        'file_name': f'{id_}.mkv',
+        'size': 1024,
+        'network': 'irc.rizon.net',
+        'bot': 'Bot1',
+        'channel': '#channel1',
+        'slot': 100,
+        'priority': 'normal',
+        'status': status,
+        'error': None,
+        'created_at': '2026-07-05T16:00:00+00:00',
+        'completed_at': '2026-07-05T17:00:00+00:00',
+        **kwargs,
+    }
 
 
 class TestBotarrHistory:
     config = """
         tasks:
-          test_history:
+          all:
             botarr_history:
               url: http://localhost:3001
               only_new: no
-
-          test_history_status:
+          completed:
             botarr_history:
               url: http://localhost:3001
-              status: Completed
+              status: completed
+              limit: 2
               only_new: no
-
-          test_history_only_new:
-            botarr_history:
-              url: http://localhost:3001
-              only_new: yes
-
-          test_history_error:
+          only_new:
             botarr_history:
               url: http://localhost:3001
     """
 
-    @mock.patch('flexget.utils.requests.Session.get')
-    def test_botarr_history(self, mock_get, execute_task):
-        mock_resp = mock.Mock()
-        mock_resp.json.return_value = {
-            'items': [
-                {
-                    'id': 'uuid-1',
-                    'status': 'Completed',
-                    'file_name': 'File1.mkv',
-                    'network': 'Rizon',
-                    'channel': '#channel1',
-                    'bot': 'Bot1',
-                    'slot': 100,
-                    'size': 1024,
-                },
-                {
-                    'id': 'uuid-2',
-                    'status': 'Failed',
-                    'file_name': 'File2.mkv',
-                    'error': 'CRC mismatch',
-                },
-                {
-                    'status': 'Completed',
-                    'file_name': 'File3.mkv',
-                },
-            ],
-            'total': 3,
-        }
-        mock_resp.raise_for_status.return_value = None
-        mock_get.return_value = mock_resp
+    @pytest.fixture
+    def history(self, no_requests):
+        """List of transfers in the faked Botarr instance, newest first."""
+        # The in memory store is shared between tests
+        SimplePersistence.class_store.clear()
+        items = []
 
-        task = execute_task('test_history')
-        assert len(task.entries) == 3
+        def request(session, method, url, params, **kwargs):
+            assert (method.upper(), url) == ('GET', 'http://localhost:3001/api/history')
+            page, limit = params['page'], params['limit']
+            response = Response()
+            response.status_code = 200
+            response._content = json.dumps({
+                'items': items[(page - 1) * limit : page * limit],
+                'total': len(items),
+                'page': page,
+                'limit': limit,
+                'total_pages': (len(items) + limit - 1) // limit,
+            }).encode()
+            return response
 
-        e1, e2, _e3 = task.entries
-        assert e1['title'] == 'File1.mkv'
-        assert e1['url'] == 'irc://Rizon/#channel1/Bot1/100'
-        assert e1['botarr_transfer_id'] == 'uuid-1'
-        assert e1['botarr_status'] == 'Completed'
-        assert e1['botarr_size'] == 1024
+        with mock.patch('requests.Session.request', request):
+            yield items
 
-        assert e2['title'] == 'File2.mkv'
-        assert e2['botarr_transfer_id'] == 'uuid-2'
-        assert e2['botarr_status'] == 'Failed'
-        assert e2['botarr_error'] == 'CRC mismatch'
+    def test_fields(self, history, execute_task):
+        history += [
+            transfer('1'),
+            transfer('2', 'Failed', file_name=None, size=None, error='CRC mismatch'),
+        ]
+        first, second = execute_task('all').entries
+        assert first['title'] == '1.mkv'
+        assert first['url'] == 'irc://irc.rizon.net/#channel1/Bot1/100'
+        assert first['botarr_transfer_id'] == '1'
+        assert first['botarr_status'] == 'completed'
+        assert first['botarr_size'] == first['content_size'] == 1024
+        assert 'botarr_error' not in first
 
-    @mock.patch('flexget.utils.requests.Session.get')
-    def test_botarr_history_status(self, mock_get, execute_task):
-        mock_resp = mock.Mock()
-        mock_resp.json.return_value = {
-            'items': [
-                {'id': 'uuid-1', 'status': 'Completed', 'file_name': 'File1.mkv'},
-                {'id': 'uuid-2', 'status': 'Failed', 'file_name': 'File2.mkv'},
-            ]
-        }
-        mock_resp.raise_for_status.return_value = None
-        mock_get.return_value = mock_resp
+        assert second['title'] == '2'
+        assert second['botarr_status'] == 'failed'
+        assert second['botarr_error'] == 'CRC mismatch'
+        assert 'content_size' not in second
 
-        task = execute_task('test_history_status')
-        assert len(task.entries) == 1
-        assert task.entries[0]['title'] == 'File1.mkv'
+    def test_status_filter_is_applied_before_limit(self, history, execute_task):
+        history += [transfer(f'f{i}', 'Failed') for i in range(BotarrHistory.PAGE_SIZE)]
+        history += [transfer('1'), transfer('2'), transfer('3')]
+        task = execute_task('completed')
+        assert [e['title'] for e in task.entries] == ['1.mkv', '2.mkv']
 
-    @mock.patch('flexget.utils.requests.Session.get')
-    def test_botarr_history_only_new(self, mock_get, execute_task):
-        mock_resp = mock.Mock()
-        mock_resp.json.return_value = {
-            'items': [
-                {'id': 'uuid-1', 'status': 'Completed', 'file_name': 'File1.mkv'},
-            ]
-        }
-        mock_resp.raise_for_status.return_value = None
-        mock_get.return_value = mock_resp
+    def test_only_new(self, history, execute_task):
+        history.append(transfer('1'))
+        assert len(execute_task('only_new').entries) == 1
+        assert not execute_task('only_new').entries
 
-        # First run should produce the entry
-        task1 = execute_task('test_history_only_new')
-        assert len(task1.entries) == 1
+        history.insert(0, transfer('2'))
+        assert [e['title'] for e in execute_task('only_new').entries] == ['2.mkv']
 
-        # Second run with same data should produce 0 entries due to only_new
-        task2 = execute_task('test_history_only_new')
-        assert len(task2.entries) == 0
+    def test_only_new_status_change(self, history, execute_task):
+        history.append(transfer('1', 'Pending'))
+        assert len(execute_task('only_new').entries) == 1
+        history[0] = transfer('1', 'Completed')
+        assert len(execute_task('only_new').entries) == 1
+        assert not execute_task('only_new').entries
 
-        # Now add a new item
-        mock_resp.json.return_value = {
-            'items': [
-                {'id': 'uuid-1', 'status': 'Completed', 'file_name': 'File1.mkv'},
-                {'id': 'uuid-2', 'status': 'Completed', 'file_name': 'File2.mkv'},
-            ]
-        }
-        task3 = execute_task('test_history_only_new')
-        assert len(task3.entries) == 1
-        assert task3.entries[0]['title'] == 'File2.mkv'
+    def test_only_new_test_mode(self, history, execute_task):
+        history.append(transfer('1'))
+        assert len(execute_task('only_new', options={'test': True}).entries) == 1
+        assert len(execute_task('only_new').entries) == 1
 
-    @mock.patch('flexget.utils.requests.Session.get')
-    def test_botarr_history_error(self, mock_get, execute_task):
-        mock_get.side_effect = RequestException('Connection error')
+    def test_only_new_forgets_oldest(self, history, execute_task):
+        with mock.patch.object(BotarrHistory, 'MAX_SEEN', 60):
+            for start in range(0, 200, 20):
+                history[:0] = [transfer(str(i)) for i in range(start, start + 20)]
+                assert len(execute_task('only_new').entries) == 20
+            assert not execute_task('only_new').entries
 
-        with pytest.raises(Exception, match='Failed to fetch Botarr history'):
-            execute_task('test_history_error')
+    def test_error(self, execute_task):
+        with (
+            mock.patch('requests.Session.request', side_effect=RequestException('refused')),
+            pytest.raises(TaskAbort, match='Failed to fetch Botarr history'),
+        ):
+            execute_task('all')
