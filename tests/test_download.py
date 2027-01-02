@@ -3,6 +3,9 @@ from pathlib import Path
 import pytest
 from jinja2 import Template
 
+from flexget.entry import Entry
+from flexget.plugins.output.download import PluginDownload
+
 
 # TODO: more checks: fail_html, etc.
 @pytest.mark.online
@@ -173,3 +176,14 @@ class TestDownloadAuth:
 
         task = execute_task('with_auth')
         assert len(task.accepted) == 2
+
+
+def test_cleanup_temp_file_keeps_working_directory(tmp_path, monkeypatch):
+    """A temp file without a directory must not cause the working directory to be deleted."""
+    monkeypatch.chdir(tmp_path)
+    Path('other').touch()
+    Path('temp').touch()
+    entry = Entry('title', 'http://example.com', file='temp')
+    PluginDownload().cleanup_temp_file(entry)
+    assert 'file' not in entry
+    assert [path.name for path in tmp_path.iterdir()] == ['other']

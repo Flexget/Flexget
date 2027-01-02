@@ -1,7 +1,6 @@
 import collections
 import contextlib
 import logging
-import os
 import tempfile
 from pathlib import Path
 
@@ -131,7 +130,7 @@ class PluginSubliminal:
             subliminal.region.configure(
                 'dogpile.cache.dbm',
                 arguments={
-                    'filename': os.path.join(tempfile.gettempdir(), 'cachefile.dbm'),
+                    'filename': str(Path(tempfile.gettempdir()) / 'cachefile.dbm'),
                     'lock_factory': MutexLock,
                 },
             )
@@ -262,7 +261,7 @@ class PluginSubliminal:
                 if subtitle:
                     _directory = config.get('directory')
                     if _directory:
-                        _directory = os.path.expanduser(_directory)
+                        _directory = str(Path(_directory).expanduser())
                     if task.options.test:
                         logger.verbose(
                             '     FOUND LANGUAGES {} for {}',
