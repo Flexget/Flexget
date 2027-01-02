@@ -135,9 +135,9 @@ class TorrentMatch:
                         ):
                             # if the filename with ext is contained in 'location', we must grab its parent as path
                             if torrent_file.path.name in str(local_entry['location']):
-                                entry['path'] = Path(local_entry['location']).parent
+                                entry['path'] = str(Path(local_entry['location']).parent)
                             else:
-                                entry['path'] = local_entry['location']
+                                entry['path'] = str(local_entry['location'])
                             logger.debug('Path for {} set to {}', entry['title'], entry['path'])
                             matched_entries.add(entry)
                             break
@@ -186,7 +186,7 @@ class TorrentMatch:
                     if matches == len(torrent_files) or max_size_difference >= size_difference:
                         matched_entries.add(entry)
                         # set the path of the torrent entry
-                        entry['path'] = path
+                        entry['path'] = str(path)
 
                         logger.debug('Torrent {} matched path {}', entry['title'], entry['path'])
                         # TODO: keep searching for even better matches?
