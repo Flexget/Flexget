@@ -293,15 +293,51 @@ class SeriesParser(TitleParser):
         if self.parse_unwanted(self.remove_dirt(self.data)):
             raise ParseWarning(self, f'`{self.data}` appears to be an episode pack')
 
-        name = self.remove_dirt(self.name)
+        name_start, name_end = self._find_name()
+        if not name_end:
+            return  # leave invalid
 
-        logger.trace('name: {} data: {}', name, self.data)
+        # remove series name from raw data, move any prefix to end of string
+        data_stripped = self.data[name_end:] + ' ' + self.data[:name_start]
+        data_stripped = data_stripped.lower()
+        logger.trace('data stripped: {}', data_stripped)
 
-        # name end position
+        if self.allow_groups:
+            data_stripped = self._extract_group(data_stripped)
+            if not self.group:
+                return  # leave invalid
+
+        data_stripped = self._extract_properties(data_stripped)
+        logger.trace("data for date/ep/id parsing '{}'", data_stripped)
+
+        # The order matters, modes with the broadest matches are last.
+        # Each of these returns True when there is no need to try the remaining ones.
+        if (
+            self._identify_date(data_stripped)
+            or self._identify_anime(self.data[name_end:])
+            or self._identify_episode(data_stripped)
+            or self._identify_see(data_stripped)
+            or self._identify_id(data_stripped)
+            or self.parse_unwanted_sequence(data_stripped)
+            or self._identify_sequence(data_stripped)
+            or self._identify_special(data_stripped)
+            or self.valid
+        ):
+            return
+
+        msg = f'Title `{self.data}` looks like series `{self.name}` but cannot find '
+        if self.identified_by == 'auto':
+            msg += 'any series numbering.'
+        else:
+            msg += f'a(n) `{self.identified_by}` style identifier.'
+        raise ParseWarning(self, msg)
+
+    def _find_name(self):
+        """Return start and end position of the series name in data, end is 0 if name was not found."""
+        logger.trace('name: {} data: {}', self.name, self.data)
         name_start = 0
         name_end = 0
 
-        # regexp name matching
         if not self.name_regexps:
             # if we don't have name_regexps, generate one from the name
             self.name_regexps = ReList(
@@ -320,50 +356,40 @@ class SeriesParser(TitleParser):
                     name_start, name_end = match_start, match_end
                 logger.trace('NAME SUCCESS: {} matched to {}', name_re.pattern, self.data)
         if not name_end:
-            # leave this invalid
             logger.trace(
                 'FAIL: name regexps {} do not match {}',
                 [regexp.pattern for regexp in self.name_regexps],
                 self.data,
             )
-            return
+        return name_start, name_end
 
-        # remove series name from raw data, move any prefix to end of string
-        data_stripped = self.data[name_end:] + ' ' + self.data[:name_start]
-        data_stripped = data_stripped.lower()
-        logger.trace('data stripped: {}', data_stripped)
+    def _extract_group(self, data):
+        """Populate group if data is from one of the allowed groups. Return data without the group."""
+        for group in self.allow_groups:
+            group = group.lower()
+            for fmt in ['[%s]', '-%s', '(%s)']:
+                if fmt % group in data:
+                    logger.trace('{} is from group {}', self.data, group)
+                    self.group = group
+                    return data.replace(fmt % group, '')
+        logger.trace('{} is not from groups {}', self.data, self.allow_groups)
+        return data
 
-        # allow group(s)
-        if self.allow_groups:
-            for group in self.allow_groups:
-                group = group.lower()
-                for fmt in ['[%s]', '-%s', '(%s)']:
-                    if fmt % group in data_stripped:
-                        logger.trace('{} is from group {}', self.data, group)
-                        self.group = group
-                        data_stripped = data_stripped.replace(fmt % group, '')
-                        break
-                if self.group:
-                    break
-            else:
-                logger.trace('{} is not from groups {}', self.data, self.allow_groups)
-                return  # leave invalid
-
-        # Find quality and clean from data
+    def _extract_properties(self, data):
+        """Populate quality, proper_count and special. Return data without the words related to them."""
         logger.trace('parsing quality ->')
-        quality = qualities.Quality(data_stripped)
-        if quality:
+        self.quality = qualities.Quality(data)
+        if self.quality:
             # Remove quality string from data
-            logger.trace('quality detected, using remaining data `{}`', quality.clean_text)
-            data_stripped = quality.clean_text
-        self.quality = quality
+            logger.trace('quality detected, using remaining data `{}`', self.quality.clean_text)
+            data = self.quality.clean_text
 
         # Remove unwanted words from data for ep / id parsing
-        data_stripped = self.remove_words(data_stripped, self.remove, not_in_word=True)
+        data = self.remove_words(data, self.remove, not_in_word=True)
 
-        data_parts = re.split(r'[\W_]+', data_stripped)
+        data_parts = re.split(r'[\W_]+', data)
 
-        final_season = bool(re.search(r'\bfinal\s+season\b', data_stripped))
+        final_season = bool(re.search(r'\bfinal\s+season\b', data))
         for part in data_parts[:]:
             if part in self.propers and not (part == 'final' and final_season):
                 self.proper_count += 1
@@ -376,180 +402,165 @@ class SeriesParser(TitleParser):
                 self.special = True
                 data_parts.remove(part)
 
-        data_stripped = ' '.join(data_parts).strip()
+        return ' '.join(data_parts).strip()
 
-        logger.trace("data for date/ep/id parsing '{}'", data_stripped)
+    def _violates_strict_name(self, match):
+        """Return True if strict_name is used and identifier is not immediately after the name."""
+        return self.strict_name and match.start() > 1
 
-        # Try date mode before ep mode
-        if self.identified_by in ['date', 'auto']:
-            date_match = self.parse_date(data_stripped)
-            if date_match:
-                if self.strict_name and date_match['match'].start() > 1:
-                    return
-                self.id = date_match['date']
-                self.id_groups = date_match['match'].groups()
-                self.id_type = 'date'
-                self.valid = True
-                if not (self.special and self.prefer_specials):
-                    return
-            else:
-                logger.trace('-> no luck with date_regexps')
+    def _accept(self, id_type, identifier):
+        """Mark data as valid with given identifier.
 
-        if self.identified_by == 'anime':
+        Return False if the remaining modes should still be tried, because this may end up being a special.
+        """
+        self.id = identifier
+        self.id_type = id_type
+        self.valid = True
+        return not (self.special and self.prefer_specials)
+
+    def _identify_date(self, data):
+        if self.identified_by not in ['date', 'auto']:
+            return False
+        date_match = self.parse_date(data)
+        if not date_match:
+            logger.trace('-> no luck with date_regexps')
+            return False
+        if self._violates_strict_name(date_match['match']):
+            return True
+        self.id_groups = date_match['match'].groups()
+        return self._accept('date', date_match['date'])
+
+    def _identify_anime(self, data):
+        """Identify fansub style numbering.
+
+        :param data: Original data after the series name, numbering can't be recognized from cleaned data.
+        """
+        if self.identified_by != 'anime':
+            return False
+        try:
+            anime_match = parse_anime_episode(data, strict=self.strict_name)
+        except ValueError as e:
+            raise ParseWarning(self, f'`{self.data}`: {e}') from e
+        if not anime_match:
+            return False
+        self.season, self.episode, version = anime_match
+        if version:
+            self.proper_count = version - 1
+        return self._accept('ep', (self.season, self.episode))
+
+    def _identify_episode(self, data):
+        if self.identified_by not in ['ep', 'anime', 'auto'] or self.valid:
+            return False
+        ep_match = self.parse_episode(data)
+        if not ep_match:
+            return self._identify_season_pack(data)
+        if self._violates_strict_name(ep_match['match']):
+            return True
+
+        season, episode, end_episode = (
+            ep_match['season'],
+            ep_match['episode'],
+            ep_match['end_episode'],
+        )
+        if end_episode and end_episode > episode + 2:
+            # This is a pack of too many episodes, ignore it.
+            logger.trace(
+                'Series pack contains too many episodes ({}). Rejecting', end_episode - episode
+            )
+            return True
+
+        self.season = season
+        self.episode = episode
+        if end_episode:
+            self.episodes = (end_episode - episode) + 1
+        return self._accept('ep', (season, episode))
+
+    def _identify_season_pack(self, data):
+        season_pack_match = self.parse_season_packs(data)
+        # If a title looks like a special, give it precedence over season pack
+        if not season_pack_match or self.special:
+            logger.trace('-> no luck with ep_regexps')
+            return False
+        if self._violates_strict_name(season_pack_match['match']):
+            return True
+        self.season = season_pack_match['season']
+        self.season_pack = True
+        self._accept('ep', (self.season, 0))
+        # assume_special takes precedence over season pack, so the remaining modes need to be tried
+        return False
+
+    def _identify_see(self, data):
+        """Identify idiotic numbering scheme 101,102,103,201,202.
+
+        ressu: Added matching for 0101, 0102... It will fail on season 11 though
+        """
+        # Anime is left out on purpose, `105` is episode 105 there, not S01E05
+        if self.identified_by != 'ep' or self.season_pack:
+            return False
+        logger.trace('ep identifier expected. Attempting SEE format parsing.')
+        # remove obvious date format from this desperate try
+        desperate = re.sub(r'\d{4}\s\d{1,2}\s\d{1,2}|\b(?:19|20)\d{2}\b', '', data)
+        match = re.search(self.re_not_in_word(r'(\d?\d)(\d\d)'), desperate, re.IGNORECASE)
+        if not match:
+            logger.trace('-> no luck with SEE')
+            return False
+        logger.trace('-> had luck with SEE')
+        if self._violates_strict_name(match):
+            return True
+        self.season = int(match.group(1))
+        self.episode = int(match.group(2))
+        self._accept('ep', (self.season, self.episode))
+        return True
+
+    def _identify_id(self, data):
+        if self.identified_by not in ['id', 'auto'] or self.valid:
+            return False
+        for id_re in self.id_regexps:
+            match = re.search(id_re, data)
+            if not match:
+                continue
+            if self._violates_strict_name(match):
+                return True
+            found_id = '-'.join(g for g in match.groups() if g)
+            if not found_id:
+                # If match groups were all blank, don't accept this match
+                continue
+            logger.trace("found id '{}' with regexp '{}'", found_id, id_re.pattern)
+            return self._accept('id', found_id)
+        logger.trace('-> no luck with id_regexps')
+        return False
+
+    def _identify_sequence(self, data):
+        if self.identified_by not in ['sequence', 'auto'] or self.valid:
+            return False
+        for sequence_re in self.sequence_regexps:
+            match = re.search(sequence_re, data)
+            if not match:
+                continue
+            if self._violates_strict_name(match):
+                return True
+            # First matching group is the sequence number
             try:
-                anime_match = parse_anime_episode(self.data[name_end:], strict=self.strict_name)
-            except ValueError as e:
-                raise ParseWarning(self, f'`{self.data}`: {e}') from e
-            if anime_match:
-                self.season, self.episode, version = anime_match
-                if version:
-                    self.proper_count = version - 1
-                self.id = (self.season, self.episode)
-                self.id_type = 'ep'
-                self.valid = True
-                if not (self.special and self.prefer_specials):
-                    return
+                sequence = int(match.group(1))
+            except ValueError:
+                sequence = self.roman_to_int(match.group(1))
+            self.season = 0
+            self.episode = sequence
+            # If anime style version was found, overwrite the proper count with it
+            if 'version' in match.groupdict() and match.group('version'):
+                self.proper_count = int(match.group('version')) - 1
+            logger.trace("found id '{}' with regexp '{}'", sequence, sequence_re.pattern)
+            return self._accept('sequence', sequence)
+        logger.trace('-> no luck with sequence_regexps')
+        return False
 
-        if self.identified_by in ['ep', 'anime', 'auto'] and not self.valid:
-            ep_match = self.parse_episode(data_stripped)
-            if ep_match:
-                # strict_name
-                if self.strict_name and ep_match['match'].start() > 1:
-                    return
-
-                if ep_match['end_episode'] and ep_match['end_episode'] > ep_match['episode'] + 2:
-                    # This is a pack of too many episodes, ignore it.
-                    logger.trace(
-                        'Series pack contains too many episodes ({}). Rejecting',
-                        ep_match['end_episode'] - ep_match['episode'],
-                    )
-                    return
-
-                self.season = ep_match['season']
-                self.episode = ep_match['episode']
-                if ep_match['end_episode']:
-                    self.episodes = (ep_match['end_episode'] - ep_match['episode']) + 1
-
-                self.id = (self.season, self.episode)
-                self.id_type = 'ep'
-                self.valid = True
-                if not (self.special and self.prefer_specials):
-                    return
-            else:
-                season_pack_match = self.parse_season_packs(data_stripped)
-                # If a title looks like a special, give it precedence over season pack
-                if season_pack_match and not self.special:
-                    if self.strict_name and season_pack_match['match'].start() > 1:
-                        return
-                    self.season = season_pack_match['season']
-                    self.season_pack = True
-                    self.id = (season_pack_match['season'], 0)
-                    self.id_type = 'ep'
-                    self.valid = True
-                else:
-                    logger.trace('-> no luck with ep_regexps')
-
-            # Anime is left out on purpose, `105` is episode 105 there, not S01E05
-            if self.identified_by == 'ep' and not self.season_pack:
-                # we should be getting season, ep !
-                # try to look up idiotic numbering scheme 101,102,103,201,202
-                # ressu: Added matching for 0101, 0102... It will fail on
-                #        season 11 though
-                logger.trace('ep identifier expected. Attempting SEE format parsing.')
-                # remove obvious date format from this desperate try
-                desperate = re.sub(
-                    r'\d{4}\s\d{1,2}\s\d{1,2}|\b(?:19|20)\d{2}\b', '', data_stripped
-                )
-                match = re.search(
-                    self.re_not_in_word(r'(\d?\d)(\d\d)'),
-                    desperate,
-                    re.IGNORECASE,
-                )
-                if match:
-                    logger.trace('-> had luck with SEE')
-                    # strict_name
-                    if self.strict_name and match.start() > 1:
-                        return
-
-                    self.season = int(match.group(1))
-                    self.episode = int(match.group(2))
-                    self.id = (self.season, self.episode)
-                    logger.trace(self)
-                    self.id_type = 'ep'
-                    self.valid = True
-                    return
-                logger.trace('-> no luck with SEE')
-
-        # Check id regexps
-        if self.identified_by in ['id', 'auto'] and not self.valid:
-            for id_re in self.id_regexps:
-                match = re.search(id_re, data_stripped)
-                if match:
-                    # strict_name
-                    if self.strict_name and match.start() > 1:
-                        return
-                    found_id = '-'.join(g for g in match.groups() if g)
-                    if not found_id:
-                        # If match groups were all blank, don't accept this match
-                        continue
-                    self.id = found_id
-                    self.id_type = 'id'
-                    self.valid = True
-                    logger.trace("found id '{}' with regexp '{}'", self.id, id_re.pattern)
-                    if not (self.special and self.prefer_specials):
-                        return
-                    break
-            else:
-                logger.trace('-> no luck with id_regexps')
-
-        # Other modes are done, check for unwanted sequence ids
-        if self.parse_unwanted_sequence(data_stripped):
-            return
-
-        # Check sequences last as they contain the broadest matches
-        if self.identified_by in ['sequence', 'auto'] and not self.valid:
-            for sequence_re in self.sequence_regexps:
-                match = re.search(sequence_re, data_stripped)
-                if match:
-                    # strict_name
-                    if self.strict_name and match.start() > 1:
-                        return
-                    # First matching group is the sequence number
-                    try:
-                        self.id = int(match.group(1))
-                    except ValueError:
-                        self.id = self.roman_to_int(match.group(1))
-                    self.season = 0
-                    self.episode = self.id
-                    # If anime style version was found, overwrite the proper count with it
-                    if 'version' in match.groupdict() and match.group('version'):
-                        self.proper_count = int(match.group('version')) - 1
-                    self.id_type = 'sequence'
-                    self.valid = True
-                    logger.trace("found id '{}' with regexp '{}'", self.id, sequence_re.pattern)
-                    if not (self.special and self.prefer_specials):
-                        return
-                    break
-            else:
-                logger.trace('-> no luck with sequence_regexps')
-
-        # No id found, check if this is a special
-        if self.special or self.assume_special:
-            # Attempt to set id as the title of the special
-            self.id = data_stripped or 'special'
-            self.id_type = 'special'
-            self.valid = True
-            logger.trace("found special, setting id to '{}'", self.id)
-            return
-        if self.valid:
-            return
-
-        msg = f'Title `{self.data}` looks like series `{self.name}` but cannot find '
-        if self.identified_by == 'auto':
-            msg += 'any series numbering.'
-        else:
-            msg += f'a(n) `{self.identified_by}` style identifier.'
-        raise ParseWarning(self, msg)
+    def _identify_special(self, data):
+        if not (self.special or self.assume_special):
+            return False
+        # Attempt to set id as the title of the special
+        self._accept('special', data or 'special')
+        logger.trace("found special, setting id to '{}'", self.id)
+        return True
 
     def parse_unwanted(self, data):
         """Parse data for an unwanted hits. Return True if the data contains unwanted hits."""
