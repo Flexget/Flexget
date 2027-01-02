@@ -884,6 +884,16 @@ class TestSeriesParser:
         assert s.identifier == 'S02E05'
         parse_invalid('Show Name', '[Grp] Show Name Other - 05 [1080p]', **kwargs)
 
+    @pytest.mark.parametrize(
+        ('name', 'title'),
+        [
+            ('Show(US)', 'Show US S01E02'),
+            ('Show(US)', 'Show S01E02'),
+        ],
+    )
+    def test_name_matching(self, parse_valid, name, title):
+        assert parse_valid(name, title).identifier == 'S01E02'
+
 
 class TestInternalSeriesParser:
     def test_parse_warning_is_printable(self):

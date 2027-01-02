@@ -31,9 +31,9 @@ def name_to_re(name, ignore_prefixes=None, parser=None):
     parenthetical = None
     if name.endswith(')'):
         p_start = name.rfind('(')
-        if p_start != -1:
+        if p_start > 0:
             parenthetical = re.escape(name[p_start + 1 : -1])
-            name = name[: p_start - 1]
+            name = name[:p_start].rstrip()
     # Blanks are any non word characters except & and _
     blank = r'(?:[^\w&]|_)'
     ignore = '(?:' + '|'.join(ignore_prefixes) + ')?'
