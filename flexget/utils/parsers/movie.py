@@ -56,7 +56,7 @@ class MovieParser(TitleParser):
             data = data.replace('-', ' ')
 
         # remove unwanted words (imax, ..)
-        self.remove_words(data, self.remove)
+        data = self.remove_words(data, self.remove, not_in_word=True)
 
         data = self.strip_spaces(data)
 
