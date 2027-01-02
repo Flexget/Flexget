@@ -294,7 +294,7 @@ class IRCConnection(SimpleIRCBot):
             # Maybe the file is missing extension?
             if tracker_path.exists():
                 logger.debug('Found tracker file: {}', tracker_path)
-                return cls.read_tracker_config(tracker_path.with_suffix(''))
+                return cls.read_tracker_config(tracker_path)
 
         # Check that containing dir exists, otherwise default to flexget_config_dir/trackers
         # A bare file name has the parent `.`, which must not be mistaken for a given directory
